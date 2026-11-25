@@ -1,0 +1,1866 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="paper" data-tz="standard" data-motion="full">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>小视宝 BbsPal · Bardet-Biedl 综合征（BBS）工作台 · 原型 v0.1</title>
+<meta name="description" content="Bardet-Biedl 综合征（BBS）患儿家长与成年患者的本机工作台原型：视力与视野、体重与代谢、肾脏与血压、共病筛查与复诊准备。全部为虚构演示数据，不联网、不诊断、不处置。">
+<style>
+/* [0] 令牌：三套主题 + 字号三档 + 动效两档
+   主题只换语义令牌，不改任何结构；大字模式改 --tz，不只放大标题。
+   家长与成年患者里都可能有低视力用户：对比度优先于装饰。 */
+:root{
+  --tz: 1;
+  --radius-card: 18px;
+  --radius-block: 14px;
+  --gap-group: 22px;
+  --gap-item: 12px;
+  --card-h: 276px;
+  --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB",
+               "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+}
+:root[data-tz="large"]{ --tz: 1.15; --card-h: 312px; }
+:root[data-tz="xlarge"]{ --tz: 1.32; --card-h: 348px; }
+
+/* 主题 1 · 暖纸古蓝（默认）：暖纸底 + 砖红主色 + 古蓝强调 */
+:root[data-theme="paper"]{
+  --paper:#FAF7F0; --surface:#FFFFFF; --surface-2:#F4F0E6;
+  --ink:#333A40; --muted:#5C666D; --line:#E3DCCF; --line-strong:#CFC5B4;
+  --accent:#A4443C; --accent-soft:#F3E3E0; --accent-ink:#FFFFFF;
+  --accent-2:#3A5A78; --accent-2-soft:#E7EEF5;
+  --ok:#2F6B4F; --ok-soft:#E4F0E9; --warn:#8A5A18; --warn-soft:#FAF0DC;
+  --s1:#A4443C; --s2:#3A5A78; --s3:#2F6B4F; --s4:#7A5C9E;
+  --scrim: rgba(52,42,32,.34);
+}
+/* 主题 2 · 临床青（家族基线色，冷调、低饱和） */
+:root[data-theme="sage"]{
+  --paper:#F3F7F6; --surface:#FFFFFF; --surface-2:#E8F0EE;
+  --ink:#2F3D3A; --muted:#546B65; --line:#D8E4E0; --line-strong:#BCD0CA;
+  --accent:#9A4A2C; --accent-soft:#F7E7DF; --accent-ink:#FFFFFF;
+  --accent-2:#1F6B5A; --accent-2-soft:#DEEFE9;
+  --ok:#1F6B5A; --ok-soft:#DEEFE9; --warn:#8A5A18; --warn-soft:#FAF2D8;
+  --s1:#9A4A2C; --s2:#1F6B5A; --s3:#2F6E96; --s4:#7A5C9E;
+  --scrim: rgba(26,44,40,.34);
+}
+/* 主题 3 · 夜色（深色模式；低视力里畏光的人常用） */
+:root[data-theme="night"]{
+  --paper:#12181A; --surface:#1B2325; --surface-2:#222E30;
+  --ink:#E9F0EF; --muted:#B0C2BE; --line:#33454A; --line-strong:#4A6167;
+  --accent:#F0A181; --accent-soft:#3A2A22; --accent-ink:#2A1408;
+  --accent-2:#9CC7BC; --accent-2-soft:#22352F;
+  --ok:#8ED5B0; --ok-soft:#1E3330; --warn:#E8C079; --warn-soft:#3A3220;
+  --s1:#F0A181; --s2:#9CC7BC; --s3:#8FBEE0; --s4:#C6AEE8;
+  --scrim: rgba(0,0,0,.54);
+}
+
+/* [1] 基础 */
+*,*::before,*::after{ box-sizing:border-box; }
+html{ -webkit-text-size-adjust:100%; }
+body{
+  margin:0; background:var(--paper); color:var(--ink);
+  font-family:var(--font-sans); font-size:calc(16px * var(--tz)); line-height:1.65;
+  font-variant-numeric: tabular-nums;
+}
+h1,h2,h3,h4{ line-height:1.35; }
+p{ margin:0; }
+button, input, select, textarea{ font:inherit; }
+button{ cursor:pointer; }
+a{ color:var(--accent-2); text-underline-offset:2px; }
+:focus-visible{ outline:3px solid color-mix(in srgb, var(--accent-2) 46%, transparent); outline-offset:2px; }
+.skip{ position:absolute; left:-9999px; top:0; z-index:80; background:var(--surface); color:var(--ink); padding:10px 14px; border-radius:0 0 10px 0; }
+.skip:focus{ left:0; }
+.visually-hidden{ position:absolute!important; width:1px; height:1px; margin:-1px; padding:0; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0; }
+.wrap{ max-width:1180px; margin:0 auto; padding:0 clamp(12px, 2vw, 24px); }
+
+.flower{ width:26px; height:26px; flex:0 0 auto; animation:turn 14s linear infinite; }
+:root[data-motion="reduce"] .flower{ animation:none; }
+@keyframes turn{ to{ transform:rotate(360deg); } }
+
+/* [2] 顶栏：三段式（左=品牌+版本 chip / 中=一句状态 / 右=主操作） */
+.topbar{
+  position:sticky; top:0; z-index:40; display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px;
+  padding:8px clamp(10px, 2vw, 20px);
+  background:color-mix(in srgb, var(--surface) 94%, transparent);
+  border-bottom:1px solid var(--line);
+  -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px);
+}
+.topbar-left{ display:flex; align-items:center; gap:8px; min-width:0; flex-wrap:wrap; }
+.brand-name{ font-weight:700; font-size:calc(15px * var(--tz)); white-space:nowrap; }
+.brand-sub{ font-size:calc(11.5px * var(--tz)); color:var(--muted); white-space:nowrap; }
+.topbar-mid{ flex:1 1 220px; min-width:0; font-size:calc(12.5px * var(--tz)); color:var(--muted); overflow-wrap:anywhere; }
+.top-actions{ display:flex; align-items:center; gap:6px; margin-left:auto; flex-wrap:wrap; }
+
+.chip{ display:inline-flex; align-items:center; gap:5px; white-space:nowrap;
+  font-size:calc(11.5px * var(--tz)); font-weight:700; letter-spacing:.02em;
+  padding:3px 9px; border-radius:999px; background:var(--accent-2-soft); color:var(--accent-2);
+  border:1px solid color-mix(in srgb, var(--accent-2) 26%, transparent); }
+.chip-demo{ background:var(--warn-soft); color:var(--warn); border-color:color-mix(in srgb, var(--warn) 30%, transparent); }
+
+.btn{ display:inline-flex; align-items:center; justify-content:center; gap:6px;
+  min-height:44px; padding:8px 13px; border-radius:11px;
+  border:1px solid var(--line-strong); background:var(--surface); color:var(--ink);
+  font-size:calc(13px * var(--tz)); white-space:nowrap; }
+.btn:hover{ border-color:var(--accent-2); color:var(--accent-2); }
+.btn-primary{ background:var(--accent); border-color:var(--accent); color:var(--accent-ink); font-weight:700; }
+.btn-primary:hover{ color:var(--accent-ink); filter:brightness(1.06); }
+.btn-quiet{ background:transparent; border-color:transparent; color:var(--accent-2); text-decoration:underline; }
+.btn[aria-pressed="true"]{ border-color:var(--accent); background:var(--accent-soft); color:var(--accent); font-weight:700; }
+.btn-sm{ min-height:36px; padding:5px 10px; font-size:calc(12.5px * var(--tz)); }
+.seg{ display:inline-flex; gap:4px; padding:3px; border:1px solid var(--line-strong); border-radius:12px; background:var(--surface); flex-wrap:wrap; }
+.seg button{ min-height:38px; padding:5px 10px; border:0; border-radius:9px; background:transparent; color:var(--muted); font-size:calc(12.5px * var(--tz)); }
+.seg button[aria-pressed="true"]{ background:var(--accent-2-soft); color:var(--accent-2); font-weight:700; }
+
+/* [3] 看板 */
+.main{ display:block; padding:18px 0 40px; }
+.banner{ display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px;
+  margin:0 0 14px; padding:9px 12px; border-radius:12px;
+  background:var(--warn-soft); color:var(--warn);
+  border:1px solid color-mix(in srgb, var(--warn) 26%, transparent);
+  font-size:calc(12.5px * var(--tz)); overflow-wrap:anywhere; }
+
+.statuscard{ display:grid; gap:8px; padding:14px 16px; border-radius:var(--radius-card);
+  background:var(--surface); border:1px solid var(--line); min-width:0; }
+.statuscard .eyebrow{ font-size:calc(11.5px * var(--tz)); color:var(--muted); letter-spacing:.02em; }
+.statuscard .big{ font-size:calc(26px * var(--tz)); font-weight:700; color:var(--accent); }
+.statuscard .kv{ display:grid; grid-template-columns:auto minmax(0,1fr); gap:2px 10px; font-size:calc(13px * var(--tz)); }
+.statuscard .kv dt{ color:var(--muted); }
+.statuscard .kv dd{ margin:0; min-width:0; overflow-wrap:anywhere; }
+.statuscard .acts{ display:flex; flex-wrap:wrap; gap:8px; margin-top:4px; }
+
+.dashgrid{ display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:var(--gap-group); margin-top:var(--gap-group); }
+@media (max-width:900px){ .dashgrid{ grid-template-columns:minmax(0,1fr); } }
+
+.sec{ margin:0 0 var(--gap-group); min-width:0; }
+.sec-head{ display:flex; align-items:baseline; gap:8px; flex-wrap:wrap; margin:0 0 10px; }
+.sec-head h2{ margin:0; font-size:calc(16.5px * var(--tz)); }
+.sec-head .count{ font-size:calc(12px * var(--tz)); color:var(--muted); }
+.sec-note{ margin:8px 0 0; font-size:calc(12.5px * var(--tz)); color:var(--muted); overflow-wrap:anywhere; }
+.sec-note b{ color:var(--ink); }
+
+.tiles{ display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap:var(--gap-item); }
+.tile{ padding:12px 14px; border-radius:var(--radius-block); background:var(--surface); border:1px solid var(--line); min-width:0; }
+.tile .k{ font-size:calc(12px * var(--tz)); color:var(--muted); }
+.tile .v{ font-size:calc(20px * var(--tz)); font-weight:700; white-space:nowrap; }
+.tile .v em{ font-style:normal; font-size:calc(12.5px * var(--tz)); font-weight:400; color:var(--muted); }
+.tile .sub{ font-size:calc(11.5px * var(--tz)); color:var(--muted); overflow-wrap:anywhere; }
+
+.trackcard{ display:grid; gap:8px; padding:14px 16px; border-radius:var(--radius-card);
+  background:var(--surface); border:1px solid var(--line); min-width:0; }
+.trackcard h3{ margin:0; font-size:calc(14.5px * var(--tz)); }
+.trackcard .lane-tag{ font-size:calc(11.5px * var(--tz)); color:var(--accent-2); font-weight:700; letter-spacing:.02em; }
+.trackcard .incomparable{ font-size:calc(11.5px * var(--tz)); color:var(--muted); border-left:3px solid var(--line-strong); padding-left:8px; }
+
+.dual{ display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:0; border:1px solid var(--line); border-radius:var(--radius-block); overflow:hidden; }
+@media (max-width:900px){ .dual{ grid-template-columns:minmax(0,1fr); } }
+.dual > .col{ padding:12px 14px; min-width:0; }
+.dual > .col + .col{ border-left:1px dashed var(--line-strong); }
+@media (max-width:900px){ .dual > .col + .col{ border-left:0; border-top:1px dashed var(--line-strong); } }
+.dual h3{ margin:0 0 6px; font-size:calc(14px * var(--tz)); }
+.dual .nocause{ margin:0 0 10px; font-size:calc(11.5px * var(--tz)); color:var(--muted); }
+
+/* [4] 页签与面板 */
+.tabs{ display:flex; gap:6px; overflow-x:auto; padding:4px 0 0; margin:0 0 12px;
+  border-bottom:1px solid var(--line); scrollbar-width:thin; }
+.tab{ flex:0 0 auto; min-height:44px; padding:8px 12px; border:0; border-bottom:3px solid transparent;
+  background:transparent; color:var(--muted); font-size:calc(13.5px * var(--tz)); white-space:nowrap; }
+.tab[aria-selected="true"]{ color:var(--accent); border-bottom-color:var(--accent); font-weight:700; }
+.panel{ min-width:0; }
+
+/* [5] 指标卡：固定高度 3D 翻面（不是展开） */
+.cards{ display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:var(--gap-item); }
+@media (max-width:700px){ .cards{ grid-template-columns:minmax(0,1fr); } }
+.mcard{ position:relative; height:var(--card-h); padding:0; border:0; background:transparent;
+  perspective:1100px; text-align:left; min-width:0; display:block; width:100%; }
+.mcard-inner{ position:relative; display:block; height:100%; transform-style:preserve-3d;
+  transition:transform 480ms cubic-bezier(.2,.7,.2,1); }
+.mcard[aria-pressed="true"] .mcard-inner{ transform:rotateY(180deg); }
+.mface{ position:absolute; inset:0; display:grid; gap:4px; align-content:start;
+  padding:20px; border-radius:var(--radius-card); background:var(--surface);
+  border:1px solid var(--line); backface-visibility:hidden; -webkit-backface-visibility:hidden;
+  overflow:hidden; min-width:0; }
+.mface.back{ transform:rotateY(180deg); }
+.mcard:hover .mface{ border-color:var(--line-strong); }
+.mcard:focus-visible{ outline:3px solid color-mix(in srgb, var(--accent-2) 46%, transparent); outline-offset:3px; border-radius:var(--radius-card); }
+.mcard-eyebrow{ display:flex; align-items:center; gap:6px; font-size:calc(11px * var(--tz)); color:var(--muted); }
+.mcard-eyebrow .dot{ width:8px; height:8px; border-radius:50%; background:var(--accent); display:inline-block; }
+.mcard-name{ font-size:calc(14.5px * var(--tz)); font-weight:700; overflow-wrap:anywhere; }
+.mcard-value{ font-size:calc(32px * var(--tz)); font-weight:700; line-height:1.1; white-space:nowrap; }
+.mcard-value em{ font-style:normal; font-size:calc(13px * var(--tz)); font-weight:400; color:var(--muted); margin-left:4px; }
+.mcard-delta{ font-size:calc(12.5px * var(--tz)); color:var(--accent-2); overflow-wrap:anywhere; }
+.mcard-delta.flat{ color:var(--muted); }
+.mcard-meta{ font-size:calc(11.5px * var(--tz)); color:var(--muted); overflow-wrap:anywhere; }
+.mcard-src{ font-size:calc(11px * var(--tz)); color:var(--muted); overflow-wrap:anywhere; }
+.mcard-hint{ font-size:calc(11px * var(--tz)); color:var(--accent-2); margin-top:auto; }
+.mcard-empty{ font-size:calc(11.5px * var(--tz)); color:var(--muted); }
+.spark{ width:100%; height:auto; display:block; }
+.spark-dates{ display:flex; justify-content:space-between; font-size:calc(10.5px * var(--tz)); color:var(--muted); }
+
+.more{ margin-top:10px; border:1px solid var(--line); border-radius:var(--radius-block); background:var(--surface); }
+.more > summary{ padding:10px 12px; cursor:pointer; font-size:calc(12.5px * var(--tz)); color:var(--accent-2); }
+.more-body{ padding:0 12px 12px; }
+.plain{ margin:6px 0 0; padding-left:20px; font-size:calc(12.5px * var(--tz)); }
+.plain li{ margin:2px 0; overflow-wrap:anywhere; }
+
+/* [6] 一图秀 */
+.onechart{ border:1px solid var(--line); border-radius:var(--radius-block); background:var(--surface); padding:12px 14px; min-width:0; }
+.chart-toolbar{ display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin-bottom:8px; }
+.lab{ font-size:calc(12px * var(--tz)); color:var(--muted); }
+.chart-note{ margin:0 0 8px; font-size:calc(12px * var(--tz)); color:var(--muted); }
+.chart-note.warnline{ border-left:3px solid var(--accent); padding-left:8px; color:var(--ink); }
+.chart-wrap{ overflow-x:auto; overscroll-behavior-x:contain; }
+.chart-svg{ display:block; width:100%; min-width:560px; height:auto; }
+.chart-svg .chart-grid line{ stroke:var(--line); stroke-width:1; }
+.chart-svg .lane-band{ fill:var(--surface-2); }
+.chart-svg .lane-label{ fill:var(--muted); font-size:11px; }
+.chart-svg .lane-tick{ stroke-width:2.4; stroke-linecap:round; }
+.chart-svg .lane-count{ fill:var(--accent); font-size:10px; font-weight:700; }
+.chart-svg .chart-path{ fill:none; stroke-width:2.6; stroke-linecap:round; stroke-linejoin:round;
+  stroke-dasharray:1; stroke-dashoffset:1; animation:draw 700ms ease-out forwards; }
+.chart-svg .chart-dot{ opacity:0; animation:fadein 320ms ease-out forwards; }
+.chart-svg .chart-label{ font-size:11.5px; font-weight:700; }
+.chart-svg .chart-axis text{ fill:var(--muted); font-size:10.5px; }
+@keyframes draw{ to{ stroke-dashoffset:0; } }
+@keyframes fadein{ to{ opacity:1; } }
+.legend{ list-style:none; margin:10px 0 0; padding:0; display:grid; gap:6px; }
+.legend li{ display:grid; grid-template-columns:14px minmax(0,1fr); gap:8px; font-size:calc(12px * var(--tz)); }
+.legend .sw{ width:12px; height:12px; border-radius:3px; margin-top:4px; }
+.legend .nm{ font-weight:700; display:block; }
+.legend .sub{ color:var(--muted); font-size:calc(11.5px * var(--tz)); overflow-wrap:anywhere; }
+.picker{ margin-top:10px; border:1px solid var(--line); border-radius:var(--radius-block); }
+.picker > summary{ padding:9px 12px; cursor:pointer; font-size:calc(12.5px * var(--tz)); color:var(--accent-2); }
+.picker-list{ padding:0 12px 12px; max-height:280px; overflow:auto; }
+.pick{ display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:8px; align-items:center;
+  padding:5px 0; font-size:calc(12.5px * var(--tz)); }
+.pick.disabled{ opacity:.5; }
+.pick .val{ color:var(--muted); font-size:calc(11.5px * var(--tz)); white-space:nowrap; }
+.pindetail{ margin-top:10px; border:1px dashed var(--line-strong); border-radius:var(--radius-block); padding:10px 12px; font-size:calc(12.5px * var(--tz)); }
+.kv{ display:grid; grid-template-columns:auto minmax(0,1fr); gap:3px 10px; margin:0; }
+.kv dt{ color:var(--muted); }
+.kv dd{ margin:0; min-width:0; overflow-wrap:anywhere; }
+.emptybox{ border:1px dashed var(--line-strong); border-radius:var(--radius-block); padding:16px; display:grid; gap:8px; font-size:calc(12.5px * var(--tz)); }
+.scroll-hint{ margin:6px 0 0; font-size:calc(11px * var(--tz)); color:var(--muted); }
+
+/* [7] 共病筛查矩阵（只记录，不判断） */
+.matrix-wrap{ overflow-x:auto; border:1px solid var(--line); border-radius:var(--radius-block); background:var(--surface); }
+table.matrix{ width:100%; min-width:720px; border-collapse:collapse; font-size:calc(12.5px * var(--tz)); }
+.matrix th, .matrix td{ padding:9px 10px; text-align:left; border-bottom:1px solid var(--line); vertical-align:top; }
+.matrix thead th{ background:var(--surface-2); font-size:calc(11.5px * var(--tz)); color:var(--muted); font-weight:700; white-space:nowrap; }
+.matrix tbody tr:last-child td{ border-bottom:0; }
+.matrix .itname{ font-weight:700; }
+.matrix .ithint{ display:block; font-size:calc(11px * var(--tz)); color:var(--muted); font-weight:400; }
+.matrix .stseg{ display:flex; flex-wrap:wrap; gap:4px; }
+.matrix .stseg button{ min-height:30px; padding:3px 8px; border-radius:8px; border:1px solid var(--line-strong);
+  background:var(--surface); color:var(--muted); font-size:calc(11px * var(--tz)); }
+.matrix .stseg button[aria-pressed="true"]{ background:var(--accent-2-soft); border-color:var(--accent-2); color:var(--accent-2); font-weight:700; }
+.matrix .res{ font-size:calc(11.5px * var(--tz)); overflow-wrap:anywhere; }
+.matrix .dt{ white-space:nowrap; color:var(--muted); font-size:calc(11.5px * var(--tz)); }
+.matrix-legend{ display:flex; flex-wrap:wrap; gap:6px 14px; margin:8px 0 0; font-size:calc(11.5px * var(--tz)); color:var(--muted); }
+
+.prep-list{ display:grid; gap:8px; }
+.prep-row{ display:grid; grid-template-columns:auto minmax(0,1fr); gap:10px; align-items:start;
+  padding:10px 12px; border:1px solid var(--line); border-radius:var(--radius-block); background:var(--surface); }
+.prep-row input{ width:20px; height:20px; margin-top:3px; }
+.prep-row label{ font-size:calc(13px * var(--tz)); overflow-wrap:anywhere; }
+.prep-out{ width:100%; min-height:150px; margin-top:10px; padding:10px 12px; border-radius:var(--radius-block);
+  border:1px solid var(--line-strong); background:var(--surface-2); color:var(--ink);
+  font-family:ui-monospace, "Cascadia Mono", Consolas, monospace; font-size:calc(12px * var(--tz)); line-height:1.7; }
+.rowlist{ display:grid; gap:6px; }
+.rowbtn{ display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:10px; align-items:baseline; width:100%;
+  text-align:left; padding:10px 12px; border:1px solid var(--line); border-radius:var(--radius-block);
+  background:var(--surface); color:var(--ink); font-size:calc(12.5px * var(--tz)); }
+.rowbtn:hover{ border-color:var(--accent-2); }
+.rowbtn .rd{ color:var(--muted); white-space:nowrap; }
+.rowbtn .rl{ overflow-wrap:anywhere; }
+.badge{ display:inline-flex; align-items:center; padding:1px 7px; border-radius:999px; font-size:calc(10.5px * var(--tz));
+  background:var(--accent-2-soft); color:var(--accent-2); white-space:nowrap; }
+.badge-planned{ background:var(--warn-soft); color:var(--warn); }
+
+/* [8] 整页视图（32 号）：一层遮罩、一个滚动容器、返回与关闭两个入口 */
+.pv-overlay{ position:fixed; inset:0; z-index:60; display:flex; background:var(--scrim);
+  -webkit-backdrop-filter:blur(2px); backdrop-filter:blur(2px); animation:pv-fade .18s ease-out both; }
+.pv-overlay[hidden]{ display:none !important; }
+.pv-panel{ position:absolute; inset:clamp(8px, 1.2vw, 16px); display:flex; flex-direction:column;
+  min-width:0; min-height:0; background:var(--paper); border:1px solid var(--line);
+  border-radius:var(--radius-block); box-shadow:0 18px 48px rgba(30,20,40,.22); overflow:hidden;
+  animation:pv-rise .2s cubic-bezier(.22,.7,.24,1) both; }
+.pv-head{ position:sticky; top:0; z-index:2; display:flex; align-items:center; gap:10px;
+  flex-shrink:0; min-height:56px; padding:0 12px 0 8px; background:var(--surface); border-bottom:1px solid var(--line); }
+.pv-head-actions{ display:flex; align-items:center; gap:6px; flex-shrink:0; }
+.pv-head-title{ flex:1; min-width:0; display:flex; flex-direction:column; gap:1px; }
+.pv-crumb{ font-size:calc(11px * var(--tz)); color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.pv-title{ font-size:calc(15px * var(--tz)); font-weight:700; color:var(--ink); margin:0;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.pv-btn{ display:inline-flex; align-items:center; gap:5px; font:inherit; font-size:calc(13px * var(--tz));
+  min-height:40px; padding:7px 11px; border-radius:9px; border:1px solid var(--line);
+  background:var(--surface); color:var(--ink); }
+.pv-btn:hover{ border-color:var(--accent-2); color:var(--accent-2); }
+.pv-btn-icon{ padding:7px 11px; }
+.pv-body{ flex:1; min-height:0; min-width:0; overflow:auto; overscroll-behavior:contain;
+  padding:24px clamp(16px, 1.6vw, 28px) 56px; }
+.pv-inner{ max-width:1180px; margin:0 auto; }
+.pv-section{ margin:0 0 26px; }
+.pv-section > h2{ font-size:calc(14px * var(--tz)); font-weight:700; color:var(--ink);
+  margin:0 0 10px; padding-bottom:8px; border-bottom:1px solid var(--line); }
+.pv-note{ font-size:calc(12px * var(--tz)); color:var(--muted); line-height:1.8; }
+@media (max-width:760px){ .pv-panel{ inset:0; border-radius:0; border:0; } .pv-body{ padding:18px 16px 44px; } }
+@keyframes pv-fade{ from{ opacity:0 } to{ opacity:1 } }
+@keyframes pv-rise{ from{ opacity:0; transform:translateY(10px) scale(.996) } to{ opacity:1; transform:none } }
+
+/* [9] 疾病概要（36 号）：正文/列表/来源行同左基线，表格允许横向滚动 */
+.dp-head{ display:grid; gap:6px; padding:0 0 14px; margin:0 0 18px; border-bottom:1px solid var(--line); }
+.dp-title{ margin:0; font-size:calc(22px * var(--tz)); }
+.dp-en{ font-size:calc(12.5px * var(--tz)); color:var(--muted); }
+.dp-meta{ font-size:calc(11.5px * var(--tz)); color:var(--muted); overflow-wrap:anywhere; }
+.dp-layer{ padding:10px 12px; border-radius:12px; background:var(--accent-2-soft); color:var(--accent-2);
+  font-size:calc(12px * var(--tz)); border:1px solid color-mix(in srgb, var(--accent-2) 24%, transparent); }
+.dp-section{ margin:0 0 28px; }
+.dp-section h3{ margin:0 0 10px; font-size:calc(17px * var(--tz)); padding-bottom:6px; border-bottom:1px solid var(--line); }
+.dp-lead{ margin:0 0 10px; font-size:calc(13.5px * var(--tz)); line-height:1.85; }
+.dp-points{ margin:0 0 10px; padding-left:0; list-style:none; }
+.dp-points li{ position:relative; padding-left:18px; margin:0 0 8px; font-size:calc(13.5px * var(--tz)); line-height:1.85; }
+.dp-points li::before{ content:"·"; position:absolute; left:4px; color:var(--accent); font-weight:700; }
+.dp-group{ margin:0 0 14px; }
+.dp-group .gname{ font-weight:700; font-size:calc(13.5px * var(--tz)); margin:0 0 6px; color:var(--accent-2); }
+.dp-table-wrap{ overflow-x:auto; margin:8px 0 10px; }
+.dp-table{ width:100%; min-width:640px; border-collapse:collapse; font-size:calc(12.5px * var(--tz)); }
+.dp-table th, .dp-table td{ padding:8px 10px; border:1px solid var(--line); text-align:left; vertical-align:top; }
+.dp-table thead th{ background:var(--surface-2); font-size:calc(11.5px * var(--tz)); color:var(--muted); }
+.dp-table tbody th{ background:var(--surface-2); color:var(--muted); font-weight:700; width:34%; }
+.dp-exit{ margin:10px 0; padding:10px 12px; border-left:4px solid var(--accent);
+  background:var(--accent-soft); color:var(--ink); font-size:calc(13px * var(--tz)); line-height:1.8; }
+.dp-src{ margin:10px 0 0; font-size:calc(11.5px * var(--tz)); color:var(--muted); line-height:1.9; overflow-wrap:anywhere; }
+.dp-src b{ color:var(--ink); }
+.dp-link{ color:var(--accent-2); }
+.dp-miss{ color:var(--warn); font-weight:700; }
+.dp-empty{ color:var(--muted); }
+
+.set-sec{ margin:0 0 24px; padding:0 0 20px; border-bottom:1px solid var(--line); }
+.set-sec h3{ margin:0 0 6px; font-size:calc(15px * var(--tz)); }
+.set-sec .desc{ font-size:calc(12.5px * var(--tz)); color:var(--muted); margin:0 0 12px; }
+.set-row{ display:grid; gap:6px; padding:10px 0; }
+.set-row .k{ font-size:calc(12.5px * var(--tz)); color:var(--muted); }
+.set-choices{ display:flex; flex-wrap:wrap; gap:6px; }
+.set-row .v{ font-size:calc(11.5px * var(--tz)); color:var(--muted); }
+
+/* [10] 减少动效：不位移、不淡入，但终态必须完全可见 */
+:root[data-motion="reduce"] .chart-svg .chart-path{ stroke-dasharray:none; stroke-dashoffset:0; animation:none; }
+:root[data-motion="reduce"] .chart-svg .chart-dot{ opacity:1; animation:none; }
+:root[data-motion="reduce"] .mcard-inner{ transition:none; }
+:root[data-motion="reduce"] .pv-overlay,
+:root[data-motion="reduce"] .pv-panel{ animation:none !important; }
+@media (prefers-reduced-motion: reduce){
+  .chart-svg .chart-path{ stroke-dasharray:none; stroke-dashoffset:0; animation:none; }
+  .chart-svg .chart-dot{ opacity:1; animation:none; }
+  .mcard-inner{ transition:none; }
+  .pv-overlay, .pv-panel{ animation:none !important; }
+  .flower{ animation:none; }
+}
+
+.foot{ display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px;
+  padding:14px clamp(12px, 2vw, 24px) 28px; font-size:calc(11.5px * var(--tz)); color:var(--muted);
+  border-top:1px solid var(--line); margin-top:20px; }
+.foot .sep{ color:var(--line-strong); }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">跳到主内容</a>
+
+<header class="topbar" role="banner">
+  <div class="topbar-left">
+    <svg class="flower" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+      <ellipse cx="24" cy="13" rx="8" ry="12" fill="#A4443C"/>
+      <ellipse cx="24" cy="13" rx="8" ry="12" fill="#3A5A78" transform="rotate(72 24 24)"/>
+      <ellipse cx="24" cy="13" rx="8" ry="12" fill="#2F6B4F" transform="rotate(144 24 24)"/>
+      <ellipse cx="24" cy="13" rx="8" ry="12" fill="#C98A3E" transform="rotate(216 24 24)"/>
+      <ellipse cx="24" cy="13" rx="8" ry="12" fill="#7A5C9E" transform="rotate(288 24 24)"/>
+      <circle cx="24" cy="24" r="6" fill="#FAF7F0"/>
+    </svg>
+    <span class="brand-name">小视宝 BbsPal</span>
+    <span class="brand-sub">Bardet-Biedl 综合征（BBS）工作台</span>
+    <span class="chip" id="ver-chip-top" title="原型版本">v0.1.0</span>
+  </div>
+  <p class="topbar-mid" id="topbar-status">正在载入演示档案…</p>
+  <div class="top-actions">
+    <div class="seg" role="group" aria-label="切换演示档案（全部为虚构数据）">
+      <button type="button" data-profile="A" aria-pressed="false">档案 A · 刚确诊</button>
+      <button type="button" data-profile="B" aria-pressed="true">档案 B · 长期随访</button>
+    </div>
+    <button type="button" class="btn" id="btn-primer" data-primer-open data-primer-entry="top"
+            aria-label="疾病概要：Bardet-Biedl 综合征是什么、依据哪些文件、世上大致有哪些手段、这些年变的是什么">?<span class="visually-hidden"> 疾病概要</span></button>
+    <button type="button" class="btn" id="btn-settings">设置</button>
+  </div>
+</header>
+
+<main class="main wrap" id="main" tabindex="-1">
+  <div class="banner">
+    <span class="chip chip-demo">演示数据</span>
+    <span><b>本页所有数字都是编造的演示数据</b>，不含任何真实患者信息，也不来自任何病历、登记库或随访队列；
+    每个数值、每条曲线都由本页脚本从 <code>demo-data.js</code> 现场算出。本台不诊断、不处置、不排序方案。</span>
+  </div>
+
+  <section id="dash" aria-label="看板"></section>
+
+  <div class="tabs" role="tablist" aria-label="一级页签">
+    <button type="button" class="tab" role="tab" id="tab-vision"    aria-controls="panel" aria-selected="true"  data-tab="vision">① 视力与视野</button>
+    <button type="button" class="tab" role="tab" id="tab-metabolic" aria-controls="panel" aria-selected="false" data-tab="metabolic">② 体重与代谢</button>
+    <button type="button" class="tab" role="tab" id="tab-renal"     aria-controls="panel" aria-selected="false" data-tab="renal">③ 肾脏与血压</button>
+    <button type="button" class="tab" role="tab" id="tab-care"      aria-controls="panel" aria-selected="false" data-tab="care">④ 共病筛查与复诊准备</button>
+    <button type="button" class="tab" role="tab" id="tab-primer"    aria-controls="panel" aria-selected="false" data-tab="primer">⑤ 疾病概要</button>
+  </div>
+  <div class="panel" id="panel" role="tabpanel" aria-labelledby="tab-vision" tabindex="0"></div>
+</main>
+
+<footer class="foot" role="contentinfo">
+  <span class="chip" id="ver-chip-foot">v0.1.0</span>
+  <span class="sep">·</span>
+  <span>原型 v0.1 · G2 待签（未签）</span>
+  <span class="sep">·</span>
+  <span>演示数据 · 零外部依赖 · 不联网</span>
+  <span class="sep">·</span>
+  <span>本台只做记录与并列，不生成诊断与处置；“选哪个方案”的出口是「这一句需要问你的医生」。</span>
+</footer>
+
+<noscript>
+  <p style="padding:16px">本原型需要 JavaScript 才能在本地计算演示数据；请允许脚本运行后重新打开。</p>
+</noscript>
+
+<script src="demo-data.js"></script>
+<script src="primer-data.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  /* [A] 版本号：优先读占位，读不到用固定 v0.1.0 */
+  var VERSION = (function () {
+    var raw = (typeof window.__VERSION__ === 'string' && window.__VERSION__) ||
+              (typeof window.__VERSION_DISPLAY__ === 'string' && window.__VERSION_DISPLAY__);
+    if (!raw) return 'v0.1.0';
+    raw = String(raw);
+    return raw.charAt(0) === 'v' ? raw : 'v' + raw;
+  })();
+
+  var D = window.BBS_DEMO;
+  var P = window.DISEASE_PRIMER;
+
+  /* [B] 小工具 */
+  function $(sel, root) { return (root || document).querySelector(sel); }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function parseISO(s) { var a = String(s).split('-'); return Date.UTC(+a[0], +a[1] - 1, +a[2]); }
+  function shiftDays(iso, n) { return new Date(parseISO(iso) + n * 86400000).toISOString().slice(0, 10); }
+  function diffDays(a, b) { return Math.round((parseISO(b) - parseISO(a)) / 86400000); }
+  function fmtNum(v, dec) {
+    if (v == null || isNaN(v)) return '-';
+    var s = Number(v).toFixed(dec == null ? 1 : dec);
+    return s.replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
+  }
+  function fmtSigned(v, dec) {
+    var s = fmtNum(Math.abs(v), dec);
+    return (v > 0 ? '+' : (v < 0 ? '-' : '')) + s;
+  }
+  function fmtMonth(iso) { return iso.slice(0, 7); }
+
+  /* [C] 状态：档案 / 页签 / 显示偏好 / 翻面集合（按 档案+指标 分别保存） */
+  var state = { profileId: 'B', tab: 'vision', prefs: loadPrefs(), flipped: {} };
+
+  var local = { pid: '', prep: [], screenOverride: {} };
+  function resetLocal(p) {
+    local.pid = p.id;
+    local.prep = (p.prep || []).map(function (x) { return { id: x.id, text: x.text, checked: !!x.checked }; });
+    local.screenOverride = {};
+  }
+
+  var PREFS_KEY = 'bbspal.prototype.prefs.v1';
+  function loadPrefs() {
+    var o = { theme: 'paper', tz: 'standard', motion: 'auto' };
+    try {
+      var raw = window.localStorage.getItem(PREFS_KEY);
+      if (!raw) return o;
+      var s = JSON.parse(raw);
+      if (s && typeof s === 'object') {
+        if (s.theme) o.theme = s.theme;
+        if (s.tz) o.tz = s.tz;
+        if (s.motion) o.motion = s.motion;
+      }
+    } catch (e) { /* file:// 下 localStorage 可能不可用，忽略 */ }
+    return o;
+  }
+  function savePrefs() { try { window.localStorage.setItem(PREFS_KEY, JSON.stringify(state.prefs)); } catch (e) { } }
+  var mqReduce = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  function applyPrefs() {
+    var root = document.documentElement;
+    root.setAttribute('data-theme', state.prefs.theme);
+    root.setAttribute('data-tz', state.prefs.tz);
+    var reduce = state.prefs.motion === 'reduce' || (state.prefs.motion === 'auto' && mqReduce && mqReduce.matches);
+    root.setAttribute('data-motion', reduce ? 'reduce' : 'full');
+  }
+  if (mqReduce && mqReduce.addEventListener) mqReduce.addEventListener('change', function () { applyPrefs(); });
+
+  /* [D] 数据访问 */
+  function cur() {
+    var list = (D && D.profiles) || [];
+    for (var i = 0; i < list.length; i++) { if (list[i].id === state.profileId) return list[i]; }
+    return list[0];
+  }
+  function metricDef(code) {
+    var list = (D && D.catalog && D.catalog.metrics) || [];
+    for (var i = 0; i < list.length; i++) { if (list[i].code === code) return list[i]; }
+    return null;
+  }
+  function catDef(id) {
+    var list = (D && D.catalog && D.catalog.categories) || [];
+    for (var i = 0; i < list.length; i++) { if (list[i].id === id) return list[i]; }
+    return { id: id, name: id, order: 99 };
+  }
+  function obsOf(p) {
+    return (p.observations || []).map(function (r) {
+      return { code: r[0], date: r[1], value: r[2], sourceLabel: r[3], sourceRef: r[4], method: r[5], lab: r[6] };
+    });
+  }
+  function eventsOf(p) {
+    return (p.events || []).map(function (r, i) {
+      return { id: p.id + '-E' + i, profileId: p.id, date: r[0], kind: r[1], label: r[2], ref: r[3] };
+    }).sort(function (a, b) { return a.date < b.date ? -1 : (a.date > b.date ? 1 : 0); });
+  }
+  function screenRows(p) {
+    var items = (D.catalog && D.catalog.screenItems) || [];
+    var map = {};
+    (p.screens || []).forEach(function (r) { map[r[0]] = { state: r[1], date: r[2], result: r[3], ref: r[4] }; });
+    return items.map(function (it) {
+      var row = map[it.id] || { state: 'none', date: '—', result: '', ref: '' };
+      var ov = local.screenOverride[it.id];
+      return { id: it.id, name: it.name, hint: it.hint, state: ov || row.state, date: row.date, result: row.result, ref: row.ref };
+    });
+  }
+  function screenStateLabel(id) {
+    var list = (D.catalog && D.catalog.screenStates) || [];
+    for (var i = 0; i < list.length; i++) { if (list[i].id === id) return list[i].label; }
+    return id;
+  }
+
+  /* [E] 序列构建：把"可比组"真的拆开（换单位/方法/机构 → 不跨组连线、不做跨组差值） */
+  function groupKey(pt) { return (pt.method || '') + '|' + (pt.lab || ''); }
+  function buildSeries(p, code) {
+    var def = metricDef(code);
+    if (!def) return null;
+    var flat = [];
+    var observed = obsOf(p);
+    if (def.derivedFrom) {
+      var bs = observed.filter(function (o) { return o.code === def.derivedFrom[0]; });
+      var hs = observed.filter(function (o) { return o.code === def.derivedFrom[1]; });
+      bs.forEach(function (b) {
+        var h = hs.filter(function (o) { return o.date === b.date; })[0];
+        if (h && h.value > 0) {
+          var m = h.value / 100;
+          flat.push({ date: b.date, value: b.value / (m * m), sourceLabel: '由体重与身高现算',
+                      sourceRef: b.sourceRef + ' · ' + h.sourceRef, method: def.method, lab: b.lab, derived: true });
+        }
+      });
+    } else {
+      flat = observed.filter(function (o) { return o.code === code; }).map(function (o) {
+        return { date: o.date, value: o.value, sourceLabel: o.sourceLabel, sourceRef: o.sourceRef, method: o.method, lab: o.lab };
+      });
+    }
+    flat.sort(function (a, b) { return a.date < b.date ? -1 : (a.date > b.date ? 1 : 0); });
+    var order = [], byKey = {};
+    flat.forEach(function (pt) {
+      /* 可比组身份 = 方法 + 采集机构。与 chartModels 里的 groupKey 必须同一写法，
+         否则"最新组"匹配不上，曲线会一条都不画（2026-11-25 实测踩到）。 */
+      var k = groupKey(pt);
+      if (!byKey[k]) { byKey[k] = { key: k, method: pt.method, lab: pt.lab, points: [] }; order.push(byKey[k]); }
+      byKey[k].points.push(pt);
+    });
+    return { code: code, def: def, points: flat, groups: order, groupCount: order.length,
+             latestGroup: order.length ? order[order.length - 1] : null };
+  }
+  function cardModel(p, code) {
+    var s = buildSeries(p, code);
+    if (!s || !s.points.length) return null;
+    var pts = s.latestGroup.points;
+    var latest = pts[pts.length - 1];
+    var prev = pts.length > 1 ? pts[pts.length - 2] : null;
+    return { series: s, def: s.def, latest: latest, prev: prev, count: s.points.length, groupPoints: pts };
+  }
+
+  /* [F] 指标卡：固定高度 3D 翻面；背面给同一可比组的迷你折线 */
+  function deltaLabel(def, latest, prev, groupCount) {
+    if (!prev) {
+      return { text: groupCount > 1
+        ? '本可比组只有 1 次记录（整项共 ' + groupCount + ' 个可比组，跨组不连线）'
+        : '暂无可比较的前次记录（只有 1 次）', flat: true };
+    }
+    var d = latest.value - prev.value;
+    var arrow = d > 0 ? '↑' : (d < 0 ? '↓' : '→');
+    var txt;
+    if (def.kind === 'lab' && prev.value !== 0) {
+      txt = arrow + ' ' + (d > 0 ? '+' : '') + (d / prev.value * 100).toFixed(1) + '% · 较同组前次（' + prev.date + '）';
+    } else {
+      txt = arrow + ' ' + fmtSigned(d, def.dec) + ' ' + def.unit + ' · 较同组前次（' + prev.date + '）';
+    }
+    return { text: txt, flat: d === 0 };
+  }
+  function sparkSvg(pts, color, def) {
+    var use = pts.slice(-5);
+    if (!use.length) return '';
+    var lo = Math.min.apply(null, use.map(function (p) { return p.value; }));
+    var hi = Math.max.apply(null, use.map(function (p) { return p.value; }));
+    var span = (hi - lo) || Math.max(Math.abs(hi) * 0.08, 1);
+    var xs = [];
+    if (use.length === 1) { xs = [160]; }
+    else { for (var i = 0; i < use.length; i++) { xs.push(18 + i * (284 / (use.length - 1))); } }
+    var co = use.map(function (p, i) { return { x: xs[i], y: 42 - (p.value - lo) / span * 27, p: p }; });
+    var s = '<svg class="spark" viewBox="0 0 320 62" preserveAspectRatio="xMinYMid meet" role="img" aria-label="' +
+            esc(def.name + ' 最近 ' + use.length + ' 次趋势（同一可比组）') + '">';
+    s += '<line x1="18" y1="49" x2="302" y2="49" stroke="var(--line-strong)" stroke-width="1.4" vector-effect="non-scaling-stroke"/>';
+    if (co.length >= 2) {
+      s += '<path d="' + co.map(function (c, i) { return (i ? 'L' : 'M') + c.x.toFixed(1) + ' ' + c.y.toFixed(1); }).join(' ') +
+           '" fill="none" stroke="' + color + '" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>';
+    }
+    co.forEach(function (c, i) {
+      var last = i === co.length - 1;
+      s += '<circle cx="' + c.x.toFixed(1) + '" cy="' + c.y.toFixed(1) + '" r="' + (last ? 4.6 : 3.8) + '" fill="' + color +
+           '" stroke="var(--surface)" stroke-width="2" vector-effect="non-scaling-stroke"><title>' +
+           esc(c.p.date + '：' + fmtNum(c.p.value, def.dec) + ' ' + def.unit + ' · ' + c.p.sourceLabel) + '</title></circle>';
+    });
+    s += '</svg>';
+    return s;
+  }
+  function cardHtml(code, colorIdx) {
+    var p = cur();
+    var m = cardModel(p, code);
+    if (!m) return '';
+    var def = m.def, cat = catDef(def.cat);
+    var key = p.id + '|' + code;
+    var flipped = !!state.flipped[key];
+    var color = 'var(--s' + (((colorIdx || 0) % 4) + 1) + ')';
+    var d = deltaLabel(def, m.latest, m.prev, m.series.groupCount);
+    var pts = m.groupPoints;
+    var use = pts.slice(-5);
+    var backSpark = pts.length === 1
+      ? '<span class="mcard-empty">这一组只有 1 次记录，暂不连线（不画水平假线）。</span>' + sparkSvg(pts, color, def)
+      : sparkSvg(pts, color, def);
+    var backDates = '<span class="spark-dates"><span>' + esc(use[0].date) + '</span><span>' + esc(use[use.length - 1].date) + '</span></span>';
+    var spanDays = diffDays(pts[0].date, m.latest.date);
+
+    return '<button type="button" class="mcard" data-code="' + esc(code) + '" aria-pressed="' + (flipped ? 'true' : 'false') + '"' +
+      ' aria-label="' + esc(def.name + '，最近值 ' + fmtNum(m.latest.value, def.dec) + def.unit + '，' + m.count + ' 次记录，点击' + (flipped ? '返回数值面' : '查看趋势')) + '">' +
+      '<span class="mcard-inner">' +
+        '<span class="mface front" aria-hidden="' + (flipped ? 'true' : 'false') + '"' + (flipped ? ' inert' : '') + '>' +
+          '<span class="mcard-eyebrow"><i class="dot"></i>' + esc(cat.name) + '</span>' +
+          '<span class="mcard-name">' + esc(def.name) + '</span>' +
+          '<span class="mcard-value">' + esc(fmtNum(m.latest.value, def.dec)) + '<em>' + esc(def.unit) + '</em></span>' +
+          '<span class="mcard-delta' + (d.flat ? ' flat' : '') + '">' + esc(d.text) + '</span>' +
+          '<span class="mcard-meta">' + m.count + ' 次已核对记录 · 最近 ' + esc(m.latest.date) + '</span>' +
+          '<span class="mcard-src">来源：' + esc(m.latest.sourceLabel) + ' · ' + esc(m.latest.method || '') + '</span>' +
+          '<span class="mcard-hint">点击看趋势（固定高度翻面）</span>' +
+        '</span>' +
+        '<span class="mface back" aria-hidden="' + (flipped ? 'false' : 'true') + '"' + (flipped ? '' : ' inert') + '>' +
+          '<span class="mcard-name">' + esc(def.name) + ' · 本组最近 ' + use.length + ' 次</span>' +
+          backSpark + backDates +
+          '<span class="mcard-meta">末值 ' + esc(fmtNum(m.latest.value, def.dec)) + ' ' + esc(def.unit) + ' · 首末跨度 ' + spanDays + ' 天</span>' +
+          '<span class="mcard-src">同一可比组（' + esc(def.unit) + ' · ' + esc(m.latest.method || '') + '）· 可比组数 ' + m.series.groupCount + '</span>' +
+          '<span class="mcard-hint">再点一次返回数值面</span>' +
+        '</span>' +
+      '</span>' +
+    '</button>';
+  }
+  function cardGroupHtml(catIds) {
+    var p = cur();
+    var html = '';
+    catIds.forEach(function (catId, gi) {
+      var cat = catDef(catId);
+      var list = ((D.catalog.metrics) || []).filter(function (m) { return m.cat === catId; });
+      var withData = [], emptyOnes = [];
+      list.forEach(function (m) {
+        var s = buildSeries(p, m.code);
+        if (s && s.points.length) withData.push(m); else emptyOnes.push(m);
+      });
+      html += '<section class="sec"><div class="sec-head"><h2>' + esc(cat.name) + '</h2>' +
+        '<span class="count">' + list.length + ' 项 · 有记录 ' + withData.length + ' 项</span></div>';
+      if (cat.note) html += '<p class="sec-note">' + esc(cat.note) + '</p>';
+      if (withData.length) {
+        html += '<div class="cards" style="margin-top:10px">' + withData.map(function (m, i) { return cardHtml(m.code, i + gi); }).join('') + '</div>';
+      } else {
+        html += '<p class="sec-note">这一类暂时还没有记录。目录项数仍保留（共 ' + list.length + ' 项），不会因为没数据就消失。</p>';
+      }
+      if (emptyOnes.length) {
+        html += '<details class="more"><summary>展开其余 ' + emptyOnes.length + ' 项未记录指标（目录项，仍可找到）</summary>' +
+          '<div class="more-body"><ul class="plain">' + emptyOnes.map(function (m) {
+            return '<li>' + esc(m.name) + '（' + esc(m.unit) + '）· ' + esc(cat.name) + '</li>';
+          }).join('') + '</ul>' +
+          '<p class="sec-note">这些项在演示数据里没有记录；本台不显示 0 来冒充"有值"，也不生成假曲线。</p></div></details>';
+      }
+      html += '</section>';
+    });
+    return html;
+  }
+
+  /* [G] 一图秀：每条线按自身全期 min/max 归一化；只有最新可比组连线 */
+  var CHART = { w: 720, h: 300, padL: 36, padR: 20, laneTop: 8, laneH: 30, plotTop: 54, plotBottom: 238 };
+  var RANGES = [
+    { id: 'all', label: '全期', days: 0 },
+    { id: 'm12', label: '近 12 月', days: 365 },
+    { id: 'm6', label: '近 6 月', days: 182 },
+    { id: 'm3', label: '近 3 月', days: 91 }
+  ];
+  var TRACKS = {
+    vision: { key: 'vision', title: '视力与视野', codes: ['vaLog', 'vfMd', 'octCmt'],
+      note: '这是"视力主线"。它与"体重主线"各自归一化、各自看，不合并成一个分数。' },
+    metabolic: { key: 'metabolic', title: '体重与代谢', codes: ['weight', 'bmi', 'height', 'hba1c', 'tg'],
+      note: '这是"体重主线"。它与"视力主线"各自归一化、各自看，不合并成一个分数。' },
+    renal: { key: 'renal', title: '肾功能（联合轨道 · 左列）', codes: ['egfr', 'creat', 'acr'],
+      note: '左列只放肾功能数值。右列血压另说另的，两列并置不等于有因果关系。' },
+    bp: { key: 'bp', title: '血压（联合轨道 · 右列）', codes: ['sbp', 'dbp'],
+      note: '右列只放血压数值。左列肾功能另说另的，两列并置不等于有因果关系。' }
+  };
+  var chartState = {};
+  function trackState(key) {
+    if (!chartState[key]) chartState[key] = { range: 'all', zoom: 100, sel: [], lane: true, pin: null };
+    return chartState[key];
+  }
+  function trackHasData(p, code) { var s = buildSeries(p, code); return !!(s && s.points.length); }
+  function resetChart(key) {
+    var t = TRACKS[key], st = trackState(key);
+    st.range = 'all'; st.zoom = 100; st.lane = true; st.pin = null;
+    st.sel = t.codes.filter(function (c) { return trackHasData(cur(), c); }).slice(0, 2);
+  }
+  function rangeDays(key) {
+    var st = trackState(key);
+    for (var i = 0; i < RANGES.length; i++) { if (RANGES[i].id === st.range) return RANGES[i].days; }
+    return 0;
+  }
+  function chartModels(key) {
+    var p = cur(), st = trackState(key);
+    var days = rangeDays(key);
+    var winStart = days ? shiftDays(D.demoToday, -days) : null;
+    return st.sel.map(function (code, i) {
+      var s = buildSeries(p, code);
+      if (!s || !s.points.length) return null;
+      var full = s.points;
+      var win = winStart ? full.filter(function (pt) { return pt.date >= winStart; }) : full.slice();
+      if (st.zoom < 100 && win.length) {
+        var lastD = win[win.length - 1].date;
+        var span = Math.max(diffDays(win[0].date, lastD), 1);
+        var keep = span * st.zoom / 100;
+        win = win.filter(function (pt) { return diffDays(pt.date, lastD) <= keep; });
+      }
+      var byGroup = {};
+      win.forEach(function (pt) { var k = groupKey(pt); (byGroup[k] = byGroup[k] || []).push(pt); });
+      return {
+        code: code, def: s.def, cat: catDef(s.def.cat), groups: s.groupCount,
+        color: 'var(--s' + ((i % 4) + 1) + ')', full: full, win: win, byGroup: byGroup,
+        lo: Math.min.apply(null, full.map(function (pt) { return pt.value; })),
+        hi: Math.max.apply(null, full.map(function (pt) { return pt.value; })),
+        latestKey: s.latestGroup ? s.latestGroup.key : ''
+      };
+    }).filter(Boolean);
+  }
+  function pinHtml(key) {
+    var st = trackState(key);
+    if (!st.pin) return '';
+    var p = cur();
+    var s = buildSeries(p, st.pin.code);
+    var pt = s && s.points.filter(function (x) { return x.date === st.pin.date; })[0];
+    var close = '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">' +
+      '<button type="button" class="btn btn-sm" data-act="pin-close" data-track="' + esc(key) + '">收起详情</button></div>';
+    if (!pt) {
+      return '<div class="pindetail"><p class="sec-note">该记录已不在当前时间窗，或已被更正。</p>' + close + '</div>';
+    }
+    return '<div class="pindetail"><dl class="kv">' +
+      '<dt>指标</dt><dd>' + esc(s.def.name) + '</dd>' +
+      '<dt>数值</dt><dd>' + esc(fmtNum(pt.value, s.def.dec)) + ' ' + esc(s.def.unit) + '</dd>' +
+      '<dt>日期</dt><dd>' + esc(pt.date) + '</dd>' +
+      '<dt>来源</dt><dd>' + esc(pt.sourceLabel) + ' · ' + esc(pt.sourceRef || '') + '</dd>' +
+      '<dt>方法 / 机构</dt><dd>' + esc(pt.method || '') + ' · ' + esc(pt.lab || '') + '</dd>' +
+      (s.def.refText ? '<dt>报告原文口径</dt><dd>' + esc(s.def.refText) + '</dd>' : '') +
+      (s.def.note ? '<dt>说明</dt><dd>' + esc(s.def.note) + '</dd>' : '') +
+      '</dl>' + close + '</div>';
+  }
+  function renderOneChart(host, key, focus) {
+    if (!host) return;
+    var t = TRACKS[key], st = trackState(key);
+    var p = cur();
+    var models = chartModels(key);
+    var visible = models.filter(function (m) { return m.win.length > 0; });
+    var hiddenInWindow = models.length - visible.length;
+
+    var toolbar = '<div class="chart-toolbar">' +
+      '<span class="lab">时间窗</span>' +
+      '<div class="seg" role="group" aria-label="时间窗">' + RANGES.map(function (r) {
+        return '<button type="button" data-act="range" data-track="' + esc(key) + '" data-arg="' + r.id + '" aria-pressed="' + (st.range === r.id) + '">' + esc(r.label) + '</button>';
+      }).join('') + '</div>' +
+      '<label class="lab" style="display:inline-flex;align-items:center;gap:6px;min-height:38px">' +
+      '<input type="checkbox" data-role="lane" data-track="' + esc(key) + '"' + (st.lane ? ' checked' : '') + '> 复诊/检查事件（独立泳道）</label>' +
+      '<label class="lab" style="display:inline-flex;align-items:center;gap:6px;min-height:38px">缩放' +
+      '<input type="range" min="40" max="100" step="5" value="' + st.zoom + '" data-role="zoom" data-track="' + esc(key) + '" style="width:110px">' +
+      '<span>' + st.zoom + '%</span></label>' +
+      '<button type="button" class="btn btn-sm" data-act="open-chart-page" data-track="' + esc(key) + '">放大看（整页）</button>' +
+      '</div>';
+
+    var head = '<p class="chart-note warnline">每条线按该指标的<b>全部记录</b>最小值到最大值缩放——<b>不代表不同指标之间数值可比</b>。' +
+      '复诊/检查事件在独立泳道里，不压曲线。' + esc(t.note) + '</p>';
+
+    var svg = '';
+    if (visible.length) {
+      var dates = [];
+      visible.forEach(function (m) { m.win.forEach(function (pt) { dates.push(pt.date); }); });
+      if (rangeDays(key)) dates.push(shiftDays(D.demoToday, -rangeDays(key)));
+      dates.push(D.demoToday);
+      dates.sort();
+      var minD = dates[0], maxD = dates[dates.length - 1];
+      if (minD === maxD) minD = shiftDays(minD, -14);
+      var x0 = parseISO(minD), x1 = parseISO(maxD);
+      function X(iso) { return CHART.padL + (parseISO(iso) - x0) / (x1 - x0) * (CHART.w - CHART.padL - CHART.padR); }
+      var plotH = CHART.plotBottom - CHART.plotTop;
+      function Y(v, m) {
+        var span = (m.hi - m.lo) || Math.max(Math.abs(m.hi) * 0.08, 1);
+        return CHART.plotBottom - (v - m.lo) / span * plotH;
+      }
+
+      var gridSvg = '';
+      for (var gi = 0; gi <= 4; gi++) {
+        var gy = CHART.plotTop + plotH * gi / 4;
+        gridSvg += '<line x1="' + CHART.padL + '" y1="' + gy.toFixed(1) + '" x2="' + (CHART.w - CHART.padR) + '" y2="' + gy.toFixed(1) + '"/>';
+      }
+
+      var laneSvg = '';
+      if (st.lane) {
+        laneSvg += '<rect class="lane-band" x="' + CHART.padL + '" y="' + CHART.laneTop + '" width="' + (CHART.w - CHART.padL - CHART.padR) +
+                   '" height="' + CHART.laneH + '" rx="6"/>';
+        laneSvg += '<text class="lane-label" x="' + (CHART.padL + 6) + '" y="' + (CHART.laneTop + 11) + '">复诊与检查 · 独立泳道（不压曲线）</text>';
+        var evs = eventsOf(p).filter(function (e) {
+          return (!rangeDays(key) || e.date >= shiftDays(D.demoToday, -rangeDays(key))) && e.date <= D.demoToday;
+        });
+        var clusters = [];
+        evs.forEach(function (e) {
+          var ex = X(e.date);
+          var lastC = clusters[clusters.length - 1];
+          if (lastC && Math.abs(lastC.x - ex) < 4) { lastC.items.push(e); }
+          else { clusters.push({ x: ex, items: [e] }); }
+        });
+        clusters.forEach(function (c) {
+          var planned = c.items.filter(function (e) { return e.kind === 'planned'; }).length;
+          var col = planned ? 'var(--warn)' : 'var(--accent-2)';
+          var hh = Math.min(CHART.laneH - 8, 8 + c.items.length * 3);
+          laneSvg += '<line class="lane-tick" x1="' + c.x.toFixed(1) + '" y1="' + (CHART.laneTop + CHART.laneH - 3) +
+                     '" x2="' + c.x.toFixed(1) + '" y2="' + (CHART.laneTop + CHART.laneH - 3 - hh) + '" stroke="' + col + '">' +
+                     '<title>' + esc(c.items[0].date + ' · 本位置 ' + c.items.length + ' 条事件（' + c.items.map(function (e) { return e.label; }).join(' / ') + '）') + '</title></line>';
+          if (c.items.length > 1) {
+            laneSvg += '<text class="lane-count" x="' + c.x.toFixed(1) + '" y="' + (CHART.laneTop + 2) + '" text-anchor="middle">' + c.items.length + '</text>';
+          }
+        });
+      }
+
+      var pathSvg = '', dotSvg = '', labelSvg = '';
+      visible.forEach(function (m, idx) {
+        Object.keys(m.byGroup).forEach(function (k) {
+          var ptsG = m.byGroup[k];
+          if (k !== m.latestKey || ptsG.length < 2) return;
+          var dattr = ptsG.map(function (pt, i) {
+            return (i ? 'L' : 'M') + X(pt.date).toFixed(1) + ' ' + Y(pt.value, m).toFixed(1);
+          }).join(' ');
+          pathSvg += '<path class="chart-path" pathLength="1" data-code="' + esc(m.code) + '" data-group="' + esc(k) + '" d="' + dattr + '" stroke="' + m.color + '"/>';
+        });
+        m.win.forEach(function (pt, i) {
+          var cx = X(pt.date), cy = Y(pt.value, m);
+          var isLast = (i === m.win.length - 1);
+          var k = groupKey(pt);
+          var older = k !== m.latestKey;
+          dotSvg += '<g class="chart-dot" style="animation-delay:' + (i * 45) + 'ms">' +
+            '<circle data-code="' + esc(m.code) + '" data-date="' + esc(pt.date) + '" r="' + (isLast ? 5.4 : 4.2) +
+            '" cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" fill="' + (older ? 'var(--surface)' : m.color) +
+            '" stroke="' + m.color + '" stroke-width="2.2">' +
+            '<title>' + esc(m.def.name + '：' + fmtNum(pt.value, m.def.dec) + ' ' + m.def.unit + ' · ' + pt.date +
+              (older ? ' · 较早的可比组（不跨组连线）' : '') + ' · ' + pt.sourceLabel) +
+            '</title></circle></g>';
+        });
+        if (m.win.length) {
+          var lp = m.win[m.win.length - 1];
+          var lx = X(lp.date), ly = Y(lp.value, m);
+          var nearRight = lx > CHART.w - CHART.padR - 84;
+          var anchor = nearRight ? 'end' : 'start';
+          var tx = nearRight ? lx - 8 : lx + 8;
+          var ty = ly - 8 + (idx % 2) * 11;
+          var tyClamped = Math.max(CHART.plotTop + 10, Math.min(ty, CHART.plotBottom + 14));
+          labelSvg += '<text class="chart-label" data-code="' + esc(m.code) + '" text-anchor="' + anchor + '" x="' + tx.toFixed(1) +
+            '" y="' + tyClamped.toFixed(1) + '" fill="' + m.color + '">' +
+            esc(fmtNum(lp.value, m.def.dec) + ' ' + m.def.unit) + '</text>';
+        }
+      });
+
+      var axisSvg = '';
+      var spanD = diffDays(minD, maxD);
+      [minD, shiftDays(minD, Math.round(spanD / 2)), maxD].forEach(function (iso, i, arr) {
+        var ax = X(iso);
+        var anchor = i === 0 ? 'start' : (i === arr.length - 1 ? 'end' : 'middle');
+        axisSvg += '<text text-anchor="' + anchor + '" x="' + ax.toFixed(1) + '" y="' + (CHART.plotBottom + 18) + '">' + esc(fmtMonth(iso)) + '</text>';
+      });
+
+      svg = '<div class="chart-wrap"><svg class="chart-svg" viewBox="0 0 ' + CHART.w + ' ' + CHART.h + '" preserveAspectRatio="xMinYMid meet"' +
+        ' role="img" aria-label="' + esc('多指标时间轴：共 ' + visible.length + ' 条线，每条线按该指标全部记录的最小值到最大值缩放，不代表不同指标数值可比；只有 1 次记录的指标只画点、不连线；换方法或换机构的记录拆可比组、不跨组连线') + '">' +
+        '<g class="chart-grid">' + gridSvg + '</g>' +
+        '<g class="chart-lane">' + laneSvg + '</g>' +
+        '<g class="chart-series">' + pathSvg + '</g>' +
+        '<g class="chart-dots">' + dotSvg + '</g>' +
+        '<g class="chart-labels">' + labelSvg + '</g>' +
+        '<g class="chart-axis">' + axisSvg + '</g>' +
+        '</svg></div>' +
+        '<p class="scroll-hint">窄屏时图内可左右滚动（只有图表容器滚，标题与筛选栏不跟着横移）。</p>';
+    } else {
+      svg = '<div class="emptybox"><p><b>这个时间窗里没有所选指标。</b></p>' +
+        '<p class="sec-note">可以把时间窗放回全期、把缩放调大，或在下面加选指标。</p>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+        '<button type="button" class="btn btn-sm" data-act="all-range" data-track="' + esc(key) + '">扩大范围到全期</button>' +
+        '<button type="button" class="btn btn-sm" data-act="open-picker" data-track="' + esc(key) + '">加选指标</button></div></div>';
+    }
+
+    var legend = '';
+    if (visible.length) {
+      legend = '<ul class="legend">';
+      visible.forEach(function (m) {
+        var first = m.win[0], last = m.win[m.win.length - 1];
+        var chg;
+        if (m.win.length < 2) chg = '只有 1 次记录，暂不连线、暂不标变化';
+        else {
+          var dv = last.value - first.value;
+          var thr = m.def.kind === 'lab' ? 20 : 0.2;
+          if (m.def.kind === 'lab' && first.value !== 0) {
+            var pv = dv / first.value * 100;
+            chg = Math.abs(pv) >= thr ? '较窗口首次 ' + (pv > 0 ? '+' : '') + pv.toFixed(1) + '%'
+                                      : '较窗口首次 ' + (pv > 0 ? '+' : '') + pv.toFixed(1) + '%（在阈值 ' + thr + '% 内）';
+          } else {
+            chg = Math.abs(dv) >= thr ? '较窗口首次 ' + fmtSigned(dv, m.def.dec) + ' ' + m.def.unit
+                                      : '较窗口首次 ' + fmtSigned(dv, m.def.dec) + ' ' + m.def.unit + '（在阈值内）';
+          }
+        }
+        var rangeTxt = (m.lo === m.hi)
+          ? (fmtNum(m.lo, m.def.dec) + ' ' + m.def.unit + '（全期只有这一个数值）')
+          : (fmtNum(m.lo, m.def.dec) + '–' + fmtNum(m.hi, m.def.dec) + ' ' + m.def.unit);
+        legend += '<li><span class="sw" style="background:' + m.color + '"></span>' +
+          '<span><span class="nm">' + esc(m.def.name) + '（' + esc(m.def.short) + '）</span>' +
+          '<span class="sub">全期 ' + rangeTxt + ' · 末值 ' + fmtNum(last.value, m.def.dec) + ' ' + esc(m.def.unit) +
+          '（' + esc(last.date) + '） · ' + esc(chg) +
+          '<br>可比组 ' + m.groups + ' 个 · 只连最新组，跨组不连线 · ' + esc(m.def.method || '') + '</span></span></li>';
+      });
+      legend += '</ul>';
+      if (hiddenInWindow) {
+        legend += '<p class="sec-note">另外有 ' + hiddenInWindow + ' 项所选指标在这个时间窗内没有记录，已从图例移除（不是画成了平线）。</p>';
+      }
+    }
+
+    var picker = '<details class="picker" id="picker-' + esc(key) + '"><summary>选指标（最多 4 条，当前 ' + st.sel.length + ' 条）</summary><div class="picker-list">';
+    t.codes.forEach(function (code) {
+      var m = metricDef(code);
+      if (!m) return;
+      var on = st.sel.indexOf(code) >= 0;
+      var s = buildSeries(p, code);
+      var latest = s && s.latestGroup && s.latestGroup.points.length ? s.latestGroup.points[s.latestGroup.points.length - 1] : null;
+      var disabled = (!on && st.sel.length >= 4) || (!s || !s.points.length);
+      picker += '<label class="pick' + (disabled && !on ? ' disabled' : '') + '">' +
+        '<input type="checkbox" data-role="sel" data-track="' + esc(key) + '" value="' + esc(code) + '"' +
+        (on ? ' checked' : '') + (disabled ? ' disabled' : '') + '>' +
+        '<span>' + esc(m.name) + '</span>' +
+        '<span class="val">' + (latest ? esc(fmtNum(latest.value, m.dec) + ' ' + m.unit) : '无记录') + '</span></label>';
+    });
+    picker += '</div></details>';
+
+    var layers = '<details class="more"><summary>这张图怎么分层（给验收看的口径）</summary><div class="more-body">' +
+      '<ul class="plain">' +
+      '<li>① 网格线与 X 轴</li>' +
+      '<li>② 复诊/检查事件泳道（独立一行；关掉它不会改变任何曲线与数据点坐标）</li>' +
+      '<li>③ 数据线（每条按自身全期 min/max 归一化，不共用 Y 轴刻度；只有最新可比组连线）</li>' +
+      '<li>④ 数据点（末点更大；只有 1 次的指标只画点；较早可比组画空心点、不连线）</li>' +
+      '<li>⑤ 末点数值标签（只标末点；靠右时改右对齐；多线按奇偶错开）</li>' +
+      '<li>⑥ 点击层（点开固定详情卡，不复用悬停提示）</li>' +
+      '</ul><p class="sec-note">减少动效时曲线直接给终态（stroke-dashoffset 归 0），不是隐藏。</p></div></details>';
+
+    host.innerHTML = '<div class="onechart">' + toolbar + head + svg + legend + picker + pinHtml(key) + layers + '</div>';
+
+    var wrapEl = host.querySelector('.chart-wrap');
+    if (wrapEl && wrapEl.scrollWidth > wrapEl.clientWidth + 2) wrapEl.scrollLeft = wrapEl.scrollWidth;
+
+    if (focus) {
+      var btn = host.querySelector('[data-act="' + focus.act + '"][data-arg="' + focus.arg + '"]');
+      if (btn) { try { btn.focus(); } catch (e) { } }
+    }
+  }
+
+  /* [H] 看板 */
+  function latestOf(p, code) {
+    var s = buildSeries(p, code);
+    if (!s || !s.latestGroup || !s.latestGroup.points.length) return null;
+    var g = s.latestGroup.points;
+    return { latest: g[g.length - 1], prev: g.length > 1 ? g[g.length - 2] : null, series: s };
+  }
+  function renderDash() {
+    var p = cur();
+    var today = D.demoToday;
+    var nv = p.nextVisit || {};
+    var dTo = nv.date ? diffDays(today, nv.date) : null;
+
+    var visionL = latestOf(p, 'vaLog');
+    var vfL = latestOf(p, 'vfMd');
+    var wL = latestOf(p, 'weight');
+    var bmiL = latestOf(p, 'bmi');
+    var eg = latestOf(p, 'egfr');
+    var creat = latestOf(p, 'creat');
+    var sbp = latestOf(p, 'sbp');
+    var dbp = latestOf(p, 'dbp');
+
+    var rows = screenRows(p);
+    var total = rows.length;
+    var reviewed = rows.filter(function (r) { return r.state === 'reviewed'; }).length;
+    var doing = rows.filter(function (r) { return r.state === 'booked' || r.state === 'done'; }).length;
+    var none = rows.filter(function (r) { return r.state === 'none'; }).length;
+    var prepChecked = (local.prep || []).filter(function (x) { return x.checked; }).length;
+
+    var h = '';
+
+    h += '<section class="statuscard" aria-label="随访状态卡">' +
+      '<div class="eyebrow">状态卡 · 距下一次复诊' + (nv.dept ? '（' + esc(nv.dept) + '）' : '') + '</div>' +
+      '<div class="big">' + (dTo == null ? '待初始化' : ('D-' + dTo)) + '</div>' +
+      '<dl class="kv">' +
+        '<dt>档案</dt><dd>' + esc(p.labelLong) + '</dd>' +
+        '<dt>锚点</dt><dd>' + esc(p.anchor || '未填') + '</dd>' +
+        '<dt>现状</dt><dd>' + esc(p.summary || '') + '</dd>' +
+        '<dt>下次</dt><dd>' + (nv.date ? (esc(nv.date) + '（' + esc(nv.dept || '') + '）') : '未安排') + '</dd>' +
+      '</dl>' +
+      '<div class="acts">' +
+        '<button type="button" class="btn btn-primary" data-act="goto-prep">看这次要带的清单（' + prepChecked + ' 条已勾）→</button>' +
+        '<button type="button" class="btn" data-primer-open data-primer-entry="home">疾病概要：Bardet-Biedl 综合征是什么？</button>' +
+      '</div></section>';
+
+    h += '<div class="dashgrid">';
+    h += '<section class="trackcard" aria-label="视力主线">' +
+      '<div class="lane-tag">主线一 · 视力与视野</div><h3>视线轨</h3>' +
+      '<div class="tiles">' +
+        '<div class="tile"><div class="k">最近一次最佳矫正视力</div><div class="v">' +
+          (visionL ? esc(fmtNum(visionL.latest.value, 2)) + ' <em>logMAR</em>' : '还没有记录') + '</div>' +
+          '<div class="sub">' + (visionL ? esc(visionL.latest.date) : '—') + '</div></div>' +
+        '<div class="tile"><div class="k">最近一次视野 MD</div><div class="v">' +
+          (vfL ? esc(fmtNum(vfL.latest.value, 1)) + ' <em>dB</em>' : '还没有记录') + '</div>' +
+          '<div class="sub">' + (vfL ? esc(vfL.latest.date) : '这个年龄没做出来，本台显示空态，不补 0') + '</div></div>' +
+      '</div>' +
+      '<p class="incomparable">与体重轨分开看：两条轨各自按自己的全期范围缩放，<b>不合成任何"病情评分"</b>，也不做跨轨比较。</p>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+        '<button type="button" class="btn btn-sm" data-act="goto-tab" data-arg="vision">看这条轨（含一图秀）→</button>' +
+      '</div></section>';
+
+    h += '<section class="trackcard" aria-label="体重主线">' +
+      '<div class="lane-tag">主线二 · 体重与代谢</div><h3>体重轨</h3>' +
+      '<div class="tiles">' +
+        '<div class="tile"><div class="k">最近一次体重</div><div class="v">' +
+          (wL ? esc(fmtNum(wL.latest.value, 1)) + ' <em>kg</em>' : '还没有记录') + '</div>' +
+          '<div class="sub">' + (wL ? esc(wL.latest.date) + ' · ' + esc(wL.latest.method) : '—') + '</div></div>' +
+        '<div class="tile"><div class="k">最新 BMI（由体重/身高现算）</div><div class="v">' +
+          (bmiL ? esc(fmtNum(bmiL.latest.value, 1)) + ' <em>kg/m²</em>' : '算不出来（缺同一天的身高）') + '</div>' +
+          '<div class="sub">' + (bmiL ? esc(bmiL.latest.date) : '不补假身高，也不借用别的日期') + '</div></div>' +
+      '</div>' +
+      '<p class="incomparable">与视线轨分开看：体重换过秤、eGFR 换过公式都会让曲线跳，本台按可比组拆开，<b>不跨组连线、不做跨组差值</b>。</p>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+        '<button type="button" class="btn btn-sm" data-act="goto-tab" data-arg="metabolic">看这条轨（含一图秀）→</button>' +
+      '</div></section>';
+    h += '</div>';
+
+    h += '<section class="sec" style="margin-top:var(--gap-group)">' +
+      '<div class="sec-head"><h2>肾脏与血压 · 联合轨道</h2><span class="count">两列并置 · 各说各的数值</span></div>' +
+      '<div class="dual">' +
+        '<div class="col"><h3>肾功能（左列）</h3>' +
+          '<p class="nocause">只列数值与日期。血压在右列，两列并排不代表有因果，也不代表任何处置。</p>' +
+          '<div class="tiles">' +
+            '<div class="tile"><div class="k">最近一次 eGFR</div><div class="v">' +
+              (eg ? esc(fmtNum(eg.latest.value, 0)) + ' <em>mL/min/1.73m²</em>' : '还没有记录') + '</div>' +
+              '<div class="sub">' + (eg ? esc(eg.latest.date) + ' · ' + esc(eg.latest.method) : '—') + '</div></div>' +
+            '<div class="tile"><div class="k">最近一次血肌酐</div><div class="v">' +
+              (creat ? esc(fmtNum(creat.latest.value, 0)) + ' <em>µmol/L</em>' : '还没有记录') + '</div>' +
+              '<div class="sub">' + (creat ? esc(creat.latest.date) : '—') + '</div></div>' +
+          '</div></div>' +
+        '<div class="col"><h3>血压（右列）</h3>' +
+          '<p class="nocause">只列数值与日期。肾功能在左列，两列并排不代表有因果，也不代表任何处置。</p>' +
+          '<div class="tiles">' +
+            '<div class="tile"><div class="k">最近一次收缩压</div><div class="v">' +
+              (sbp ? esc(fmtNum(sbp.latest.value, 0)) + ' <em>mmHg</em>' : '还没有记录') + '</div>' +
+              '<div class="sub">' + (sbp ? esc(sbp.latest.date) + ' · ' + esc(sbp.latest.method) : '—') + '</div></div>' +
+            '<div class="tile"><div class="k">最近一次舒张压</div><div class="v">' +
+              (dbp ? esc(fmtNum(dbp.latest.value, 0)) + ' <em>mmHg</em>' : '还没有记录') + '</div>' +
+              '<div class="sub">' + (dbp ? esc(dbp.latest.date) : '—') + '</div></div>' +
+          '</div></div>' +
+      '</div>' +
+      '<p class="sec-note">两列的数值都在各自指标的全期范围里读；<b>本台不把肾功能与血压合成一个指标，也不写"因为…所以…"</b>。' +
+      '需要判断时，这一句需要问你的医生。</p></section>';
+
+    h += '<div class="dashgrid">' +
+      '<section class="trackcard">' +
+        '<div class="lane-tag">共病筛查清单矩阵</div><h3>已核对 ' + reviewed + ' / ' + total + ' 项</h3>' +
+        '<p class="sec-note" style="margin:0">只记录"有没有安排、做没做、结果核没核"，<b>不判断结果好坏，也不判断还缺什么</b>。' +
+        '已安排或已做待核 ' + doing + ' 项；未安排 ' + none + ' 项。</p>' +
+        '<div class="acts"><button type="button" class="btn btn-sm" data-act="goto-tab" data-arg="care">打开筛查矩阵 →</button></div>' +
+      '</section>' +
+      '<section class="trackcard">' +
+        '<div class="lane-tag">复诊准备</div><h3>本次已勾 ' + prepChecked + ' / ' + (local.prep || []).length + ' 条</h3>' +
+        '<p class="sec-note" style="margin:0">清单是你自己勾的问句，可以生成一份纯文本带走；导出的是文本文件，不是任何建议。</p>' +
+        '<div class="acts"><button type="button" class="btn btn-sm" data-act="goto-prep">整理这次要问的 →</button></div>' +
+      '</section>' +
+      '</div>';
+
+    $('#dash').innerHTML = h;
+  }
+
+  /* [I] 页签 */
+  function trackSection(key, subNote) {
+    return '<section class="sec">' +
+      '<div class="sec-head"><h2>' + esc(TRACKS[key].title) + ' · 一图秀</h2>' +
+      '<span class="count">最多 4 条线 · 每条独立归一化</span></div>' +
+      (subNote ? '<p class="sec-note">' + esc(subNote) + '</p>' : '') +
+      '<div id="chart-' + esc(key) + '" style="margin-top:10px"></div></section>';
+  }
+  function tabVision() { return trackSection('vision') + cardGroupHtml(['vision']); }
+  function tabMetabolic() { return trackSection('metabolic') + cardGroupHtml(['metabolic']); }
+  function tabRenal() {
+    var h = '<section class="sec">' +
+      '<div class="sec-head"><h2>肾脏与血压 · 联合轨道</h2><span class="count">左列肾功能 / 右列血压</span></div>' +
+      '<p class="sec-note"><b>两列各是一张独立的图</b>：不共用 Y 轴、不叠在一张画布上，也不写因果与处置。' +
+      '为什么会同时看这两列，属于医生的解释范围——这一句需要问你的医生。</p>' +
+      '<div class="dual" style="margin-top:10px">' +
+        '<div class="col"><div id="chart-renal"></div></div>' +
+        '<div class="col"><div id="chart-bp"></div></div>' +
+      '</div></section>';
+    return h + cardGroupHtml(['renal', 'other']);
+  }
+  function tabCare() {
+    var p = cur();
+    var rows = screenRows(p);
+    var h = '<section class="sec">' +
+      '<div class="sec-head"><h2>共病筛查清单矩阵</h2><span class="count">' + rows.length + ' 项 · 只记录，不判断</span></div>' +
+      '<p class="sec-note">这张表只回答三件事：<b>有没有安排、做没做、结果核没核</b>。' +
+      '它不判断"该不该做"、不判断结果好坏、也不给"还缺几项"的推导——那属于医生的判断。</p>' +
+      '<div class="matrix-wrap" style="margin-top:10px"><table class="matrix"><thead><tr>' +
+      '<th>筛查项</th><th>流程状态（点一下改）</th><th>最近日期</th><th>结果状态 / 原文摘要</th><th>出处</th>' +
+      '</tr></thead><tbody>';
+    rows.forEach(function (r) {
+      h += '<tr><td><button type="button" style="border:0;background:transparent;padding:0;text-align:left" data-act="open-screen" data-arg="' + esc(r.id) + '">' +
+          '<span class="itname">' + esc(r.name) + '</span></button>' +
+          '<span class="ithint">' + esc(r.hint) + '</span></td>' +
+        '<td><div class="stseg" role="group" aria-label="' + esc(r.name + ' 的流程状态') + '">' +
+          ((D.catalog.screenStates) || []).map(function (s) {
+            return '<button type="button" data-act="set-screen" data-item="' + esc(r.id) + '" data-arg="' + esc(s.id) + '" aria-pressed="' +
+              (r.state === s.id ? 'true' : 'false') + '">' + esc(s.label) + '</button>';
+          }).join('') + '</div></td>' +
+        '<td class="dt">' + esc(r.date || '—') + '</td>' +
+        '<td class="res">' + (r.result ? esc(r.result) : '<span class="sec-note" style="margin:0">还没有记录</span>') + '</td>' +
+        '<td class="res">' + (r.ref ? esc(r.ref) : '—') + '</td></tr>';
+    });
+    h += '</tbody></table></div>' +
+      '<p class="matrix-legend"><span>流程状态词表：未安排 · 已预约 · 已做·结果待核 · 已核对</span>' +
+      '<span>改动只存在本页内存里，刷新即复位；切换档案不串档。</span></p></section>';
+
+    h += '<section class="sec">' +
+      '<div class="sec-head"><h2>复诊准备 · 本次想弄明白的事</h2>' +
+      '<span class="count">已勾 ' + (local.prep || []).filter(function (x) { return x.checked; }).length + ' / ' + (local.prep || []).length + '</span></div>' +
+      '<p class="sec-note">这些是你自己写的问句，本台不改写、不排序、不判断哪条更要紧。' +
+      '导出得到的是一份纯文本清单（.txt 文件），可以直接打印或粘给医生。</p>' +
+      '<div class="prep-list" style="margin-top:10px">';
+    (local.prep || []).forEach(function (item) {
+      h += '<div class="prep-row"><input type="checkbox" id="prep-' + esc(item.id) + '" data-prep="' + esc(item.id) + '"' +
+        (item.checked ? ' checked' : '') + '><label for="prep-' + esc(item.id) + '">' + esc(item.text) + '</label></div>';
+    });
+    h += '</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">' +
+      '<button type="button" class="btn btn-primary" data-act="gen-prep">生成清单文本</button>' +
+      '<button type="button" class="btn" data-act="download-prep">导出为 .txt</button>' +
+      '<button type="button" class="btn" data-act="open-prep-page">放大看（整页）</button></div>' +
+      '<textarea class="prep-out" id="prep-out" readonly aria-label="生成的复诊准备清单文本" placeholder="点「生成清单文本」后，这里会出现可复制的纯文本。"></textarea>' +
+      '</section>';
+
+    var evs = eventsOf(p).slice().reverse();
+    h += '<section class="sec">' +
+      '<div class="sec-head"><h2>复诊与检查记录</h2><span class="count">' + evs.length + ' 条 · 点开看单条</span></div><div class="rowlist">';
+    evs.forEach(function (e) {
+      h += '<button type="button" class="rowbtn" data-act="open-event" data-arg="' + esc(e.id) + '">' +
+        '<span class="rd">' + esc(e.date) + '</span>' +
+        '<span class="rl">' + esc(e.label) + '</span>' +
+        '<span class="badge' + (e.kind === 'planned' ? ' badge-planned' : '') + '">' +
+          (e.kind === 'planned' ? '已预约' : (e.kind === 'lab' ? '检查' : (e.kind === 'self' ? '家庭' : '就诊'))) + '</span></button>';
+    });
+    return h + '</div></section>';
+  }
+  function tabPrimer() {
+    return '<section class="sec"><div class="sec-head"><h2>疾病概要</h2>' +
+      '<span class="count">四段固定：定义 → 指南情况 → 治疗全景 → 发展趋势</span></div>' +
+      '<p class="sec-note">顶栏右上角的「?」与这一页打开的是同一份数据（<code>primer-data.js</code>），也与 README 的「疾病概要」同源。' +
+      '它属于<b>解释</b>，不是对你个人情况的判断。</p>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">' +
+      '<button type="button" class="btn btn-primary" data-primer-open data-primer-entry="tab">整页打开（四段全文）→</button>' +
+      '</div></section>';
+  }
+  function renderPanel() {
+    var host = $('#panel');
+    var h = '';
+    if (state.tab === 'vision') h = tabVision();
+    else if (state.tab === 'metabolic') h = tabMetabolic();
+    else if (state.tab === 'renal') h = tabRenal();
+    else if (state.tab === 'care') h = tabCare();
+    else h = tabPrimer();
+    host.innerHTML = h;
+    if (state.tab === 'vision') renderOneChart($('#chart-vision'), 'vision');
+    if (state.tab === 'metabolic') renderOneChart($('#chart-metabolic'), 'metabolic');
+    if (state.tab === 'renal') { renderOneChart($('#chart-renal'), 'renal'); renderOneChart($('#chart-bp'), 'bp'); }
+  }
+  function setTab(id) {
+    state.tab = id;
+    Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (t) {
+      t.setAttribute('aria-selected', t.getAttribute('data-tab') === id ? 'true' : 'false');
+    });
+    var tabBtn = $('#tab-' + id);
+    if (tabBtn) $('#panel').setAttribute('aria-labelledby', tabBtn.id);
+    renderPanel();
+  }
+
+  /* [J] 交互 */
+  function toggleCard(code) {
+    var key = cur().id + '|' + code;
+    state.flipped[key] = !state.flipped[key];
+    var btn = document.querySelector('.mcard[data-code="' + code + '"]');
+    if (!btn) return;
+    var on = state.flipped[key];
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    var front = btn.querySelector('.mface.front'), back = btn.querySelector('.mface.back');
+    if (front) { front.setAttribute('aria-hidden', on ? 'true' : 'false'); if (on) front.setAttribute('inert', ''); else front.removeAttribute('inert'); }
+    if (back) { back.setAttribute('aria-hidden', on ? 'false' : 'true'); if (on) back.removeAttribute('inert'); else back.setAttribute('inert', ''); }
+  }
+  function onPanelClick(e) {
+    var t = e.target;
+    if (!t || !t.closest) return;
+    var card = t.closest('.mcard');
+    if (card) { toggleCard(card.getAttribute('data-code')); return; }
+    var act = t.closest('[data-act]');
+    if (!act) return;
+    var a = act.getAttribute('data-act');
+    if (a === 'goto-tab') { setTab(act.getAttribute('data-arg')); return; }
+    if (a === 'goto-prep') {
+      setTab('care');
+      var secs = document.querySelectorAll('#panel .sec');
+      if (secs[1] && secs[1].scrollIntoView) secs[1].scrollIntoView({ block: 'start', behavior: 'smooth' });
+      return;
+    }
+    if (a === 'set-screen') { local.screenOverride[act.getAttribute('data-item')] = act.getAttribute('data-arg'); renderDash(); renderPanel(); return; }
+    if (a === 'open-screen') { pv.open('screen', { id: act.getAttribute('data-arg') }, act); return; }
+    if (a === 'open-event') { pv.open('event', { id: act.getAttribute('data-arg') }, act); return; }
+    if (a === 'gen-prep') { var out = $('#prep-out'); if (out) out.value = buildPrepText(); return; }
+    if (a === 'download-prep') { downloadPrep(); return; }
+    if (a === 'open-prep-page') { pv.open('prep', {}, act); return; }
+    if (a === 'open-chart-page') { pv.open('chart', { track: act.getAttribute('data-track') }, act); return; }
+    var track = act.getAttribute('data-track');
+    if (a === 'range') { trackState(track).range = act.getAttribute('data-arg'); renderOneChart($('#chart-' + track), track, { act: 'range', arg: act.getAttribute('data-arg') }); return; }
+    if (a === 'all-range') { trackState(track).range = 'all'; trackState(track).zoom = 100; renderOneChart($('#chart-' + track), track); return; }
+    if (a === 'open-picker') { var pk = $('#picker-' + track); if (pk) pk.open = true; return; }
+    if (a === 'pin-close') { trackState(track).pin = null; renderOneChart($('#chart-' + track), track); return; }
+  }
+  function onPanelChange(e) {
+    var t = e.target;
+    if (!t || !t.getAttribute) return;
+    if (t.getAttribute('data-prep')) {
+      var id = t.getAttribute('data-prep');
+      (local.prep || []).forEach(function (x) { if (x.id === id) x.checked = t.checked; });
+      renderDash();
+      return;
+    }
+    var role = t.getAttribute('data-role');
+    if (!role) return;
+    var track = t.getAttribute('data-track');
+    if (role === 'lane') { trackState(track).lane = t.checked; renderOneChart($('#chart-' + track), track); return; }
+    if (role === 'zoom') { trackState(track).zoom = Number(t.value); renderOneChart($('#chart-' + track), track); return; }
+    if (role === 'sel') {
+      var st = trackState(track), code = t.value;
+      if (t.checked) { if (st.sel.indexOf(code) < 0 && st.sel.length < 4) st.sel.push(code); }
+      else { st.sel = st.sel.filter(function (x) { return x !== code; }); }
+      renderOneChart($('#chart-' + track), track);
+    }
+  }
+  function onChartDot(e) {
+    var c = e.target.closest && e.target.closest('circle[data-code]');
+    if (!c) return;
+    var host = c.closest('#chart-vision, #chart-metabolic, #chart-renal, #chart-bp');
+    if (!host) return;
+    var key = host.id.replace('chart-', '');
+    trackState(key).pin = { code: c.getAttribute('data-code'), date: c.getAttribute('data-date') };
+    renderOneChart(host, key);
+  }
+
+  /* [K] 准备清单文本 + 真文件导出（Blob，不联网） */
+  function buildPrepText() {
+    var p = cur();
+    var lines = [];
+    lines.push('Bardet-Biedl 综合征（BBS）· 复诊准备清单');
+    lines.push('档案：' + p.labelLong);
+    lines.push('生成日期：' + D.demoToday + '（演示日历）');
+    lines.push('说明：以下是我自己想弄明白的问题，不是任何建议或结论。');
+    lines.push('');
+    lines.push('一、这次要问的（已勾选）');
+    var n = 0;
+    (local.prep || []).forEach(function (x) { if (x.checked) { n++; lines.push('  ' + n + '. ' + x.text); } });
+    if (!n) lines.push('  （这次还没有勾选任何一条）');
+    lines.push('');
+    lines.push('二、我自己记的最近数值（原样抄，不做解读）');
+    [['vaLog', '最佳矫正视力（logMAR）'], ['vfMd', '视野平均缺损（dB）'], ['weight', '体重（kg）'],
+     ['bmi', 'BMI（kg/m²）'], ['egfr', 'eGFR（mL/min/1.73m²）'], ['creat', '血肌酐（µmol/L）'],
+     ['acr', 'ACR（mg/mmol）'], ['sbp', '收缩压（mmHg）'], ['dbp', '舒张压（mmHg）']].forEach(function (pair) {
+      var L = latestOf(p, pair[0]);
+      if (L) lines.push('  - ' + pair[1] + '：' + fmtNum(L.latest.value, metricDef(pair[0]).dec) +
+        '（' + L.latest.date + '，' + L.latest.sourceLabel + '）');
+      else lines.push('  - ' + pair[1] + '：还没有记录');
+    });
+    lines.push('');
+    lines.push('三、共病筛查进度（只写流程状态）');
+    screenRows(p).forEach(function (r) { lines.push('  - ' + r.name + '：' + screenStateLabel(r.state) + '（' + (r.date || '—') + '）'); });
+    lines.push('');
+    lines.push('以上都是我自己整理的材料。「这些数值该怎么理解、接下来怎么处理」，');
+    lines.push('这一句需要问你的医生。');
+    return lines.join('\n');
+  }
+  function downloadPrep() {
+    var text = buildPrepText();
+    var out = $('#prep-out');
+    if (out) out.value = text;
+    try {
+      var blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = 'BBS-复诊准备-' + cur().id + '-' + D.demoToday + '.txt';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+    } catch (err) { /* file:// 下个别浏览器限制下载：退化为文本框，用户可自行复制 */ }
+  }
+
+  /* [L] 整页视图（32 号）：history 是导航栈唯一真源 */
+  var FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+  function createPageView(options) {
+    options = options || {};
+    var crumbRoot = options.crumbRoot || '工作台主页';
+    var root = options.root || document.body;
+    var routes = new Map();
+    var stack = [];
+    var overlay = null, panel = null, bodyEl = null, titleEl = null, crumbEl = null, backBtn = null;
+    var lastFocus = null, lastPointerTarget = null;
+
+    document.addEventListener('pointerdown', function (e) { lastPointerTarget = e.target; }, true);
+
+    function define(def) { routes.set(def.key, def); return api; }
+    function defineAll(list) { (list || []).forEach(define); return api; }
+    function ensureShell() {
+      if (overlay) return;
+      overlay = document.createElement('div');
+      overlay.className = 'pv-overlay';
+      overlay.hidden = true;
+      overlay.setAttribute('role', 'dialog');
+      overlay.setAttribute('aria-modal', 'true');
+      panel = document.createElement('div');
+      panel.className = 'pv-panel';
+      panel.tabIndex = -1;
+      var head = document.createElement('div');
+      head.className = 'pv-head';
+      var actions = document.createElement('div');
+      actions.className = 'pv-head-actions';
+      backBtn = document.createElement('button');
+      backBtn.type = 'button';
+      backBtn.className = 'pv-btn';
+      backBtn.innerHTML = '← 返回';
+      backBtn.addEventListener('click', function () { api.back(); });
+      var closeBtn = document.createElement('button');
+      closeBtn.type = 'button';
+      closeBtn.className = 'pv-btn pv-btn-icon';
+      closeBtn.innerHTML = '✕';
+      closeBtn.setAttribute('aria-label', '关闭并回到' + crumbRoot);
+      closeBtn.addEventListener('click', function () { api.close(); });
+      actions.append(backBtn, closeBtn);
+      var headTitle = document.createElement('div');
+      headTitle.className = 'pv-head-title';
+      crumbEl = document.createElement('span');
+      crumbEl.className = 'pv-crumb';
+      titleEl = document.createElement('h2');
+      titleEl.className = 'pv-title';
+      headTitle.append(crumbEl, titleEl);
+      head.append(actions, headTitle);
+      bodyEl = document.createElement('div');
+      bodyEl.className = 'pv-body';
+      panel.append(head, bodyEl);
+      overlay.append(panel);
+      root.append(overlay);
+      overlay.addEventListener('keydown', onKeydown);
+    }
+    function open(keyOrDef, params, trigger) {
+      var def = typeof keyOrDef === 'string' ? routes.get(keyOrDef) : keyOrDef;
+      if (!def || typeof def.render !== 'function') { console.warn('[page-view] 未注册的页面：', keyOrDef); return null; }
+      var top = stack[stack.length - 1];
+      if (top && top.key === def.key) return top;
+      ensureShell();
+      if (!stack.length) lastFocus = trigger || pickTrigger();
+      var entry = { key: def.key, title: def.title || def.key, crumb: def.crumb || def.title || def.key,
+                    render: def.render, params: params || {}, contentEl: document.createElement('div'), scrollTop: 0 };
+      stack.push(entry);
+      bodyEl.replaceChildren(entry.contentEl);
+      overlay.hidden = false;
+      paintHead();
+      try {
+        var node = def.render(entry.contentEl, api, entry.params);
+        if (node && node.nodeType === 1) entry.contentEl.append(node);
+      } catch (err) {
+        entry.contentEl.innerHTML = '<p class="pv-note">这一页没能打开：' + esc(String(err && err.message || err)) + '</p>';
+      }
+      bodyEl.scrollTop = 0;
+      pushHistory(entry.key);
+      requestAnimationFrame(function () {
+        var first = panel.querySelector(FOCUSABLE);
+        (first || panel).focus();
+      });
+      return entry;
+    }
+    function pickTrigger() {
+      var active = document.activeElement;
+      if (active && active !== document.body && active !== document.documentElement) return active;
+      var p = lastPointerTarget;
+      if (p && p.closest) { var el = p.closest('button,a,[tabindex],[data-open]'); if (el) return el; }
+      return active || null;
+    }
+    function back() {
+      if (!stack.length) return;
+      var depth = stack.length;
+      if (historyUsable()) {
+        try { history.back(); } catch (err) { applyDepth(depth - 1); return; }
+        setTimeout(function () { if (stack.length === depth) applyDepth(depth - 1); }, 250);
+        return;
+      }
+      applyDepth(depth - 1);
+    }
+    function close() {
+      if (!stack.length) return;
+      var depth = stack.length;
+      if (historyUsable()) {
+        try { history.go(-depth); } catch (err) { applyDepth(0); return; }
+        setTimeout(function () { if (stack.length === depth) applyDepth(0); }, 250);
+        return;
+      }
+      applyDepth(0);
+    }
+    function applyDepth(depth) {
+      var target = Math.max(0, Math.min(depth | 0, stack.length));
+      while (stack.length > target) {
+        var top = stack.pop();
+        if (bodyEl) top.scrollTop = bodyEl.scrollTop;
+      }
+      if (!stack.length) { teardown(); return; }
+      var prev = stack[stack.length - 1];
+      overlay.hidden = false;
+      bodyEl.replaceChildren(prev.contentEl);
+      paintHead();
+      bodyEl.scrollTop = prev.scrollTop || 0;
+      requestAnimationFrame(function () {
+        var first = panel.querySelector(FOCUSABLE);
+        (first || panel).focus();
+      });
+    }
+    function historyUsable() { return typeof history !== 'undefined' && typeof history.pushState === 'function'; }
+    function teardown() {
+      if (!overlay) return;
+      overlay.hidden = true;
+      bodyEl.replaceChildren();
+      try { if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true }); } catch (err) { }
+    }
+    function paintHead() {
+      var top = stack[stack.length - 1];
+      titleEl.textContent = top.title || '未命名页';
+      crumbEl.textContent = crumbRoot + ' › ' + (top.crumb || top.title);
+      backBtn.hidden = false;
+      panel.setAttribute('aria-label', top.title || '详情');
+    }
+    function onKeydown(e) {
+      if (e.key === 'Escape') { e.preventDefault(); api.back(); return; }
+      if (e.key !== 'Tab') return;
+      var list = Array.prototype.slice.call(panel.querySelectorAll(FOCUSABLE)).filter(function (el) { return el.offsetParent !== null; });
+      if (!list.length) return;
+      var first = list[0], last = list[list.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    }
+    function pushHistory(key) {
+      if (!historyUsable()) return;
+      try { history.pushState({ pv: stack.length }, '', '#page=' + encodeURIComponent(key)); } catch (err) { }
+    }
+    window.addEventListener('popstate', function (e) {
+      var depth = e.state && typeof e.state.pv === 'number' ? e.state.pv : 0;
+      applyDepth(depth);
+    });
+    function openFromHash() {
+      var m = /(?:^#|&)page=([^&]+)/.exec(location.hash || '');
+      if (!m) return false;
+      var key = decodeURIComponent(m[1]);
+      if (!routes.has(key)) { console.warn('[page-view] 地址里这一页不存在，已回主页：', key); return false; }
+      open(key);
+      return true;
+    }
+    var api = {
+      define: define, defineAll: defineAll, open: open, back: back, close: close, openFromHash: openFromHash,
+      home: function () { api.close(); },
+      get depth() { return stack.length; },
+      get current() { var t = stack[stack.length - 1]; return t ? t.key : null; }
+    };
+    return api;
+  }
+
+  /* [M] 疾病概要 / 设置 / 单项筛查 / 单条记录 / 来源 / 准备整页 / 放大图 */
+  function safeHref(u) {
+    if (!u || typeof u !== 'string') return '';
+    var t = u.trim();
+    return /^https:\/\//i.test(t) ? t : '';
+  }
+  function kindLabel(k) {
+    var m = { pdf: 'PDF（官方直链）', fulltext: '期刊/全文页', registry: '登记库/数据库条目', dataset: '自采快照', hub: '栏目页/入口页' };
+    return m[k] || (k || '未标注');
+  }
+  function srcLine(s) {
+    if (!s) return '';
+    var bits = [s.org, s.doc].filter(Boolean).join(' · ');
+    var tail = [];
+    if (s.version) tail.push(s.version);
+    var url = safeHref(s.url), sec = safeHref(s.secondaryUrl);
+    if (s.nolink) { /* 显式标注无对应文件 */ }
+    else if (s.entry) {
+      tail.push(url ? '官方入口<a href="' + url + '" target="_blank" rel="noopener noreferrer" class="dp-link">需自行注册 · 打开 ↗</a>'
+                    : '官方入口<span class="dp-miss">（缺链接）</span>');
+    } else if (s.original) {
+      tail.push(url ? '原件<a href="' + url + '" target="_blank" rel="noopener noreferrer" class="dp-link">已取得 · 打开/下载 ↗</a>'
+                    : '原件已取得<span class="dp-miss">（缺链接，违反 36 号 §2.5）</span>');
+    } else if (!s.nolink) {
+      tail.push(sec ? '<a href="' + sec + '" target="_blank" rel="noopener noreferrer" class="dp-link">未取得原件，据二次来源 ↗</a>'
+                    : '未取得原件，据二次来源<span class="dp-miss">（缺二次链接）</span>');
+    }
+    if (s.page) tail.push('页码 ' + s.page);
+    if (s.note) tail.push(s.note);
+    return bits + (tail.length ? '（' + tail.join(' · ') + '）' : '');
+  }
+  function cellText(c) {
+    if (c && typeof c === 'object' && !Array.isArray(c)) {
+      var u = safeHref(c.url) || safeHref(c.secondaryUrl);
+      var label = esc(c.text != null ? c.text : '');
+      if (u) return '<a class="dp-link" href="' + u + '" target="_blank" rel="noopener noreferrer">' + label + ' ↗</a>' +
+        (c.kind ? '<br><span class="scroll-hint">类型：' + esc(kindLabel(c.kind)) + '</span>' : '');
+      return label + '<span class="dp-miss">（缺 https 链接，违反 36 号 §2.5）</span>';
+    }
+    return esc(c);
+  }
+  function renderPrimer(el) {
+    if (!P || !P.sections) {
+      el.innerHTML = '<div class="pv-inner"><p class="pv-note">疾病概要数据未加载（primer-data.js 缺失或被拦截）。</p></div>';
+      return;
+    }
+    var h = '<div class="pv-inner">';
+    h += '<header class="dp-head"><h2 class="dp-title">' + esc(P.name) + '</h2>' +
+      '<div class="dp-en">' + esc(P.en) + '</div>' +
+      '<div class="dp-meta">品牌：' + esc(P.brand || '') + ' · 数据更新：' + esc(P.updated || '') +
+      ' · 四段固定：定义 → 医学资料规范和指南情况 → 目前治疗全景概要 → 发展趋势</div>' +
+      '<div class="dp-layer">本页整体属第 ② 层（解释）：只整理公开信息，不生成针对个人的判断。' +
+      '“选哪一个方案”的固定出口是：这一句需要问你的医生。</div></header>';
+    (P.sections || []).forEach(function (s) {
+      h += '<section class="dp-section" data-dp-section="' + esc(s.id) + '"><h3>' + esc(s.title) + '</h3>';
+      if (s.intro) h += '<p class="dp-lead">' + esc(s.intro) + '</p>';
+      if (s.table && s.table.rows) {
+        h += '<div class="dp-table-wrap"><table class="dp-table"><thead><tr>' +
+          s.table.head.map(function (th) { return '<th>' + esc(th) + '</th>'; }).join('') +
+          '</tr></thead><tbody>' + s.table.rows.map(function (row) {
+            return '<tr>' + row.map(function (cell, ci) {
+              if (ci === 3) return '<td>' + cellText(cell) + '</td>';
+              return '<td>' + esc(cell) + '</td>';
+            }).join('') + '</tr>';
+          }).join('') + '</tbody></table></div>' +
+          '<p class="scroll-hint">表格在窄屏下可横向滚动（有意为之：压缩列宽会把单元格压成逐字换行）。</p>';
+      }
+      if (s.groups && s.groups.length) {
+        h += s.groups.map(function (g) {
+          return '<div class="dp-group"><div class="gname">' + esc(g.label) + '</div>' +
+            '<ul class="dp-points">' + g.points.map(function (pt) { return '<li>' + esc(pt) + '</li>'; }).join('') + '</ul></div>';
+        }).join('');
+      }
+      if (s.points && s.points.length) {
+        h += '<ul class="dp-points">' + s.points.map(function (pt) { return '<li>' + esc(pt) + '</li>'; }).join('') + '</ul>';
+      }
+      if (s.exit) h += '<div class="dp-exit">' + esc(s.exit) + '</div>';
+      if (s.arrangement) h += '<p class="scroll-hint">排列口径：' + esc(s.arrangement) + '（本台登记的口径，不伪装病期与线序）。</p>';
+      if (s.sources && s.sources.length) h += '<div class="dp-src"><b>来源</b>' + s.sources.map(srcLine).join(' ｜ ') + '</div>';
+      else h += '<p class="dp-src"><b>来源</b>未标注 —— 这一段还不能用。</p>';
+      h += '</section>';
+    });
+    h += '<p class="scroll-hint">本页四段与 README 的「疾病概要」同源；没拿到原件的一律写「未取得原件，据二次来源」，页码不明写「页码待核」。</p></div>';
+    el.innerHTML = h;
+  }
+  function renderSettings(el) {
+    var LABELS = {
+      theme: { paper: '暖纸古蓝（默认）', sage: '临床青', night: '夜色' },
+      tz: { standard: '标准', large: '大（×1.15）', xlarge: '特大（×1.32）' },
+      motion: { auto: '跟随系统', reduce: '减少动效' }
+    };
+    function segRow(label, key, options, desc) {
+      var cur0 = state.prefs[key];
+      var curLabel = (LABELS[key] && LABELS[key][cur0]) || cur0;
+      return '<div class="set-row"><div class="k">' + esc(label) + '</div>' +
+        '<div class="set-choices">' + options.map(function (o) {
+          return '<button type="button" class="btn btn-sm" data-set="' + esc(key) + '" data-val="' + esc(o.v) + '" aria-pressed="' +
+            (cur0 === o.v ? 'true' : 'false') + '">' + esc(o.label) + '</button>';
+        }).join('') + '</div>' +
+        '<div class="v">当前：<b>' + esc(curLabel) + '</b> · ' + esc(desc) + '</div></div>';
+    }
+    var h = '<div class="pv-inner">';
+    h += '<section class="set-sec"><h3>显示</h3>' +
+      '<p class="desc">设置只影响这台原型本地的显示，不写患者数据；换主题不改任何结构，只换语义令牌。</p>' +
+      segRow('主题（至少 2 套 token；本原型给了 3 套）', 'theme', [
+        { v: 'paper', label: '暖纸古蓝（默认）' }, { v: 'sage', label: '临床青' }, { v: 'night', label: '夜色' }
+      ], '只换语义令牌，不改任何结构；夜色用于深色模式与畏光场景') +
+      segRow('字号（大字模式整体提高可读性，不只放大标题）', 'tz', [
+        { v: 'standard', label: '标准' }, { v: 'large', label: '大（×1.15）' }, { v: 'xlarge', label: '特大（×1.32）' }
+      ], '指标卡高度随字号一起加高，正反面保持一致') +
+      segRow('动效', 'motion', [
+        { v: 'auto', label: '跟随系统' }, { v: 'reduce', label: '减少动效' }
+      ], '减少动效时：翻面瞬时切换、曲线直接给终态（不隐藏）、卡片数值仍然可见') +
+      '</section>';
+    h += '<section class="set-sec"><h3>数据与边界</h3>' +
+      '<p class="desc">本原型没有任何后端：所有数字由 demo-data.js 在浏览器里算，勾选与筛查状态只存在页面内存，刷新即复位。</p>' +
+      '<ul class="plain">' +
+      '<li>演示数据：<b>虚构</b>，不含真实患者信息，不来自病历或任何登记库。</li>' +
+      '<li>外部链接：只在「疾病概要」里作为来源引用出现，必须由你自己点击才会离开本页；页面本身不发任何网络请求。</li>' +
+      '<li>不做的事：不诊断、不写处置、不给剂量、不排序方案、不判定筛查结果好或坏。' +
+      '“数值怎么理解、接下来怎么办”的出口是：这一句需要问你的医生。</li>' +
+      '<li>导出：复诊准备清单导出的是纯文本 .txt（由浏览器本地 Blob 生成），不经过任何服务器。</li>' +
+      '</ul></section>';
+    h += '<section class="set-sec"><h3>关于这个原型</h3><ul class="plain">' +
+      '<li>版本：' + esc(VERSION) + '（顶栏与页脚版本 chip 同源）</li>' +
+      '<li>形态：单文件 index.html + demo-data.js + primer-data.js，内联 CSS/JS，无 ES module import、无 fetch，file:// 双击可开。</li>' +
+      '<li>状态：<b>G2 待签（未签）</b>；待确认范围见 docs/PROTOTYPE-REVIEW.md。</li>' +
+      '<li>已知未实现：真实数据持久化、报告导入、原生 Agent 面板、装机后的 DSH Desktop 验收、390/1440 真机实测。</li>' +
+      '</ul></section></div>';
+    el.innerHTML = h;
+  }
+  function renderScreenPage(el, api, params) {
+    var p = cur();
+    var id = params && params.id;
+    var row = screenRows(p).filter(function (r) { return r.id === id; })[0];
+    if (!row) { el.innerHTML = '<div class="pv-inner"><p class="pv-note">找不到这一项，可能已被更正。</p></div>'; return; }
+    var h = '<div class="pv-inner">';
+    h += '<p class="pv-note">这一页只把"这一项检查在我们家是什么状态"摊开：什么时候做的、结果原文怎么写的、原件在不在。' +
+      '它不判断该不该做，也不判断结果好坏。</p>';
+    h += '<div class="dp-table-wrap" style="margin-top:12px"><table class="dp-table"><tbody>' +
+      '<tr><th>筛查项</th><td>' + esc(row.name) + '</td></tr>' +
+      '<tr><th>这一项为什么会被列进来</th><td>' + esc(row.hint) + '</td></tr>' +
+      '<tr><th>流程状态</th><td>' + esc(screenStateLabel(row.state)) + '</td></tr>' +
+      '<tr><th>最近日期</th><td>' + esc(row.date || '—') + '</td></tr>' +
+      '<tr><th>结果状态 / 原文摘要</th><td>' + esc(row.result || '还没有记录') + '</td></tr>' +
+      '<tr><th>出处</th><td>' + esc(row.ref || '—') + '</td></tr>' +
+      '<tr><th>原文状态</th><td>' + (/待补|未入本台|代述/.test(row.result + row.ref) ? '原件未入本台（如实标注，不假装看过）' : '本台未逐条核对原件') + '</td></tr>' +
+      '</tbody></table></div>';
+    h += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">';
+    ((D.catalog.screenStates) || []).forEach(function (s) {
+      h += '<button type="button" class="btn btn-sm" data-act="set-screen" data-item="' + esc(row.id) + '" data-arg="' + esc(s.id) + '"' +
+        (row.state === s.id ? ' aria-pressed="true"' : '') + '>标为：' + esc(s.label) + '</button>';
+    });
+    h += '</div><p class="pv-note" style="margin-top:12px">结果该怎么读、要不要复查、要不要转科——这一句需要问你的医生。</p>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">' +
+      '<button type="button" class="btn btn-sm" data-act="goto-tab" data-arg="care">回筛查矩阵</button></div></div>';
+    el.innerHTML = h;
+  }
+  function findEvent(id) {
+    var list = D.profiles || [];
+    for (var i = 0; i < list.length; i++) {
+      var evs = eventsOf(list[i]);
+      for (var j = 0; j < evs.length; j++) { if (evs[j].id === id) return { profile: list[i], event: evs[j] }; }
+    }
+    return null;
+  }
+  function renderEventPage(el, api, params) {
+    var found = findEvent(params && params.id);
+    if (!found) { el.innerHTML = '<div class="pv-inner"><p class="pv-note">找不到这条记录，可能已被更正或删除。</p></div>'; return; }
+    var e = found.event;
+    var h = '<div class="pv-inner">';
+    h += '<p class="pv-note">这条记录来自 <b>' + esc(found.profile.labelLong) + '</b> 的随访流水。原文照抄，不改写、不下结论。</p>';
+    h += '<div class="dp-table-wrap" style="margin-top:12px"><table class="dp-table"><tbody>' +
+      '<tr><th>日期</th><td>' + esc(e.date) + '</td></tr>' +
+      '<tr><th>类别</th><td>' + esc(e.kind === 'planned' ? '已预约（还没发生）' : (e.kind === 'lab' ? '检查/化验' : (e.kind === 'self' ? '家庭记录' : '就诊'))) + '</td></tr>' +
+      '<tr><th>事项（原文）</th><td>' + esc(e.label) + '</td></tr>' +
+      '<tr><th>出处</th><td>' + esc(e.ref) + '</td></tr></tbody></table></div>';
+    h += '<p class="pv-note" style="margin-top:12px">本台不判断这次就诊"好不好"、也不判断下一步该做什么。' +
+      '需要判断时，把这段记录带给医生：这一句需要问你的医生。</p>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">' +
+      '<button type="button" class="btn btn-sm" data-act="open-source" data-arg="' + esc(e.id) + '">看这条记录的来源（第二层）</button>' +
+      '<button type="button" class="btn btn-sm" data-act="goto-tab" data-arg="care">回记录列表</button></div></div>';
+    el.innerHTML = h;
+    var btn = el.querySelector('[data-act="open-source"]');
+    if (btn) btn.addEventListener('click', function () {
+      pv.open('source', { org: e.ref, doc: e.label, version: e.date,
+        note: '随访流水由家属/患者逐条记录；本台只抄录，不做二次加工。' });
+    });
+  }
+  function renderSourcePage(el, api, params) {
+    var p = params || {};
+    var h = '<div class="pv-inner">';
+    h += '<p class="pv-note">这一层只回答一个问题：这条记录/这份文件是怎么来的。</p>';
+    h += '<div class="dp-table-wrap" style="margin-top:12px"><table class="dp-table"><tbody>' +
+      '<tr><th>机构 / 出处</th><td>' + esc(p.org || '未填') + '</td></tr>' +
+      '<tr><th>文件 / 记录</th><td>' + esc(p.doc || '未填') + '</td></tr>' +
+      '<tr><th>版本 / 日期</th><td>' + esc(p.version || '待核') + '</td></tr>' +
+      '<tr><th>原件状态</th><td>' + esc(p.original === true ? '原件已取得' : '原件未入本台') + '</td></tr>' +
+      (p.kind ? '<tr><th>原件类型</th><td>' + esc(kindLabel(p.kind)) + '</td></tr>' : '') +
+      '<tr><th>说明</th><td>' + esc(p.note || '') + '</td></tr></tbody></table></div>';
+    h += '<p class="pv-note" style="margin-top:12px">页码不明一律写「页码待核」；没拿到原件就写「未取得原件，据二次来源」——不假装看过。</p>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">' +
+      '<button type="button" class="btn btn-sm" data-act="back-one">回上一层</button></div></div>';
+    el.innerHTML = h;
+    var b = el.querySelector('[data-act="back-one"]');
+    if (b) b.addEventListener('click', function () { pv.back(); });
+  }
+  function renderPrepPage(el) {
+    var h = '<div class="pv-inner">';
+    h += '<section class="pv-section"><h2>这次复查要带的材料</h2>' +
+      '<p class="pv-note">这一页把"这次想问什么 + 我最近记了什么 + 共病筛查到哪一步"放在一起，方便打印或照着念。' +
+      '它不生成任何建议，也不判断哪条更要紧。</p>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">' +
+      '<button type="button" class="btn btn-primary" data-act="gen-prep-2">生成清单文本</button>' +
+      '<button type="button" class="btn" data-act="download-prep-2">导出为 .txt</button></div>' +
+      '<textarea class="prep-out" id="prep-out-2" readonly aria-label="复诊准备清单文本"></textarea></section>';
+    h += '<section class="pv-section"><h2>清单原文</h2><div class="dp-table-wrap"><table class="dp-table"><thead><tr>' +
+      '<th>#</th><th>这次想问的事</th><th>已勾</th></tr></thead><tbody>';
+    (local.prep || []).forEach(function (x, i) {
+      h += '<tr><td>' + (i + 1) + '</td><td>' + esc(x.text) + '</td><td>' + (x.checked ? '✓' : '—') + '</td></tr>';
+    });
+    h += '</tbody></table></div></section>';
+    h += '<section class="pv-section"><h2>最近数值（原样抄，不解读）</h2><div class="dp-table-wrap"><table class="dp-table"><thead><tr>' +
+      '<th>项目</th><th>最近值</th><th>日期</th><th>来源</th></tr></thead><tbody>';
+    ['vaLog', 'vfMd', 'weight', 'bmi', 'egfr', 'creat', 'acr', 'sbp', 'dbp'].forEach(function (code) {
+      var def = metricDef(code);
+      var L = latestOf(cur(), code);
+      h += '<tr><td>' + esc(def.name) + '</td><td>' + (L ? esc(fmtNum(L.latest.value, def.dec) + ' ' + def.unit) : '还没有记录') +
+        '</td><td>' + (L ? esc(L.latest.date) : '—') + '</td><td>' + (L ? esc(L.latest.sourceLabel) : '—') + '</td></tr>';
+    });
+    h += '</tbody></table></div></section>' +
+      '<section class="pv-section"><h2>出口</h2><p class="pv-note">以上都是我自己整理的材料。' +
+      '「这些数值该怎么理解、接下来怎么处理」，这一句需要问你的医生。</p></section></div>';
+    el.innerHTML = h;
+    var b1 = el.querySelector('[data-act="gen-prep-2"]');
+    if (b1) b1.addEventListener('click', function () { var o = document.getElementById('prep-out-2'); if (o) o.value = buildPrepText(); });
+    var b2 = el.querySelector('[data-act="download-prep-2"]');
+    if (b2) b2.addEventListener('click', function () { downloadPrep(); var o = document.getElementById('prep-out-2'); if (o) o.value = buildPrepText(); });
+  }
+  function renderChartPage(el, api, params) {
+    var key = (params && params.track) || 'vision';
+    el.innerHTML = '<div class="pv-inner"><section class="pv-section"><h2>放大不改变合同</h2>' +
+      '<p class="pv-note">图中的可比性、归一化、单点不连线、可比组不跨组连线等规则，在整页视图里一条都不放宽。这里只多给宽度。</p></section>' +
+      '<div id="chart-page-body"></div></div>';
+    var host = el.querySelector('#chart-page-body');
+    if (host) renderOneChart(host, key);
+  }
+
+  /* [N] 顶栏 / 初始化 */
+  var pv;
+  function openPrimer(trigger) { pv.open('primer', {}, trigger); }
+
+  function updateTop() {
+    var p = cur();
+    var today = D.demoToday;
+    var nv = p.nextVisit || {};
+    var vi = nv.date ? diffDays(today, nv.date) : null;
+    var rows = screenRows(p);
+    var reviewed = rows.filter(function (r) { return r.state === 'reviewed'; }).length;
+    $('#topbar-status').textContent = p.labelLong + ' · 演示日历 ' + today +
+      ' · 筛查已核对 ' + reviewed + '/' + rows.length + ' 项' +
+      (vi != null ? ' · 距下次复诊 ' + vi + ' 天' : '') + ' · 演示数据';
+    Array.prototype.forEach.call(document.querySelectorAll('[data-profile]'), function (b) {
+      b.setAttribute('aria-pressed', b.getAttribute('data-profile') === state.profileId ? 'true' : 'false');
+    });
+    $('#ver-chip-top').textContent = VERSION;
+    $('#ver-chip-foot').textContent = VERSION;
+  }
+  function render() { renderDash(); renderPanel(); updateTop(); }
+  function setProfile(id) {
+    if (id === state.profileId) return;
+    if (pv.depth) pv.close();
+    state.profileId = id;
+    state.flipped = {};
+    resetLocal(cur());
+    ['vision', 'metabolic', 'renal', 'bp'].forEach(resetChart);
+    render();
+  }
+  function handleGlobalClick(e) {
+    var t = e.target;
+    if (!t || !t.closest) return;
+    var prim = t.closest('[data-primer-open]');
+    if (prim) { e.preventDefault(); openPrimer(prim); return; }
+    var setBtn = t.closest('[data-set]');
+    if (setBtn) {
+      state.prefs[setBtn.getAttribute('data-set')] = setBtn.getAttribute('data-val');
+      savePrefs(); applyPrefs();
+      var body = setBtn.closest('.pv-inner');
+      if (body) renderSettings(body.parentNode);
+      return;
+    }
+    var dot = t.closest('circle[data-code]');
+    if (dot) { onChartDot(e); return; }
+    var card = t.closest('.mcard');
+    if (card) { toggleCard(card.getAttribute('data-code')); return; }
+    var act = t.closest('[data-act]');
+    if (!act) return;
+    var a = act.getAttribute('data-act');
+    if (a === 'set-screen') {
+      local.screenOverride[act.getAttribute('data-item')] = act.getAttribute('data-arg');
+      renderDash(); updateTop();
+      var inner = act.closest('.pv-inner');
+      if (inner) renderScreenPage(inner.parentNode, pv, { id: act.getAttribute('data-item') });
+      else renderPanel();
+      return;
+    }
+    if (a === 'back-one') return;
+    if (a === 'goto-tab') { if (pv.depth) pv.close(); setTab(act.getAttribute('data-arg')); return; }
+    if (a === 'gen-prep-2') { var o2 = document.getElementById('prep-out-2'); if (o2) o2.value = buildPrepText(); return; }
+    if (a === 'download-prep-2') { downloadPrep(); return; }
+    onPanelClick(e);
+  }
+  function wire() {
+    Array.prototype.forEach.call(document.querySelectorAll('[data-profile]'), function (b) {
+      b.addEventListener('click', function () { setProfile(b.getAttribute('data-profile')); });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (t) {
+      t.addEventListener('click', function () { setTab(t.getAttribute('data-tab')); });
+    });
+    $('#btn-settings').addEventListener('click', function () { pv.open('settings', {}, this); });
+    document.addEventListener('click', handleGlobalClick);
+    document.addEventListener('change', onPanelChange);
+  }
+  function boot() {
+    applyPrefs();
+    pv = createPageView({ crumbRoot: '工作台主页' });
+    pv.defineAll([
+      { key: 'primer', title: '疾病概要 · Bardet-Biedl 综合征', crumb: '疾病概要', render: renderPrimer },
+      { key: 'settings', title: '设置', crumb: '设置', render: renderSettings },
+      { key: 'event', title: '记录详情', crumb: '记录详情', render: renderEventPage },
+      { key: 'screen', title: '筛查项详情', crumb: '共病筛查 › 单项', render: renderScreenPage },
+      { key: 'source', title: '来源详情', crumb: '来源详情', render: renderSourcePage },
+      { key: 'prep', title: '复诊准备 · 整页', crumb: '复诊准备', render: renderPrepPage },
+      { key: 'chart', title: '一图秀 · 放大', crumb: '一图秀放大', render: renderChartPage }
+    ]);
+    if (!D) {
+      $('#panel').innerHTML = '<p class="sec-note">演示数据未加载：请确认 demo-data.js 与本文件在同一目录。</p>';
+      return;
+    }
+    state.profileId = 'B';
+    resetLocal(cur());
+    ['vision', 'metabolic', 'renal', 'bp'].forEach(resetChart);
+    wire();
+    render();
+    setTimeout(function () { pv.openFromHash(); }, 0);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})();
+</script>
+</body>
+</html>

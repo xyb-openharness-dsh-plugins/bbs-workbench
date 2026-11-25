@@ -1,0 +1,3 @@
+- insert:
+    - id: bbs-workbench-main
+      name: "@xyb-community/bbs-workbench"

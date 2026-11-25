@@ -1,0 +1,17 @@
+{
+  "repository": "https://github.com/xyb-openharness-dsh-plugins/bbs-workbench",
+  "slug": "bbs-workbench",
+  "coreFlow": [
+    "看板看体重与下次复查",
+    "记录一次视力/体重/血压",
+    "复诊前生成整理页"
+  ],
+  "businessWidth": 0.65,
+  "title": "Bardet-Biedl 综合征（BBS）患者与家属工作台",
+  "targetUsers": "患儿家长（代记主体）与成年患者",
+  "scenario": "记录视力与体重变化、血压与肾功能随访、共病筛查进度，复诊前一页整理",
+  "layoutMode": "business-first",
+  "packageName": "@xyb-community/bbs-workbench",
+  "description": "Bardet-Biedl 综合征（BBS）患者与家属的本机优先工作台：视力与视野随访、体重与代谢监测、肾功能与血压、多指/性腺/认知共病筛查与就诊准备",
+  "completion": "复诊时能说清视力与体重变化、肾功能随访与共病筛查进度"
+}
