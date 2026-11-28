@@ -1,12 +1,12 @@
-# Bardet-Biedl 综合征（BBS）患者与家属工作台
+# 小纤毛宝 BbsPal · Bardet-Biedl 综合征（BBS）患儿家庭与患者工作台
 
-Bardet-Biedl 综合征（BBS）患者与家属的本机优先工作台：视力与视野随访、体重与代谢监测、肾功能与血压、多指/性腺/认知共病筛查与就诊准备
+**小纤毛宝 BbsPal**（`@xyb-community/bbs-workbench`，罕见病 R3 儿童/遗传型目录第 8 项，Issue `#137`）是面向 **Bardet-Biedl 综合征（BBS）患儿家长（代记主体）与成年患者** 的本机优先个人健康工作台：围绕 BBS1–BBS22+ 纤毛病基因分型档案、视网膜色素变性（夜盲/视野/OCT/ERG 与低视力辅具）、早发重度肥胖（BMI Z-score 与病理性食欲过盛 Hyperphagia 观察）、MC4R 激动剂医嘱依从与皮肤耐受、肾脏结构异常与 eGFR/尿蛋白 + 血压双轨保护、轴后多指/趾术后康复及 10 项共病筛查流程矩阵，帮助家庭把散落在近十个专科的记录集中整理为一页清晰的复诊准备单。
 
-这是接入骨架，尚未实现真实业务。初始化后先将 [项目设计提示词](docs/DESIGN-PROMPT.md) 交给当前Agent；它应展示实际路径并以已有用户/场景/流程素材对齐设计者、研究与取舍原则。癌种项目另有 [完整专用提示词](prompts/NEW-CANCER-WORKBENCH.md)。需求见 [BRIEF](docs/BRIEF.md)，规格见 [SPEC](docs/SPEC.md)，任务见 [TASKS](docs/TASKS.md)；先读 [AGENTS](AGENTS.md)。CLI输出交接与首问，实际对话由Agent接续。
+> **诚实声明与安全边界**：本仓 **0 患者/家属访谈 · 0 临床医生审校**（见 [docs/USER-RESEARCH.md](docs/USER-RESEARCH.md)）。内置双患儿家长代记档案（**陈小宇、周小涵**）全部数字均为虚构合成数据。工作台严格遵守三层信息边界：**只做记录、归档与并列回顾，不生成任何个体化诊断、跨专科病情总分、肾-血压因果推导或处方/调量建议**。规划与规格详见 [DEV-PLAN](docs/DEV-PLAN.md)、[BBS-DOMAIN-SPEC](docs/BBS-DOMAIN-SPEC.md)、[BRIEF](docs/BRIEF.md)、[SPEC](docs/SPEC.md) 与 [DIFF-MATRIX](docs/DIFF-MATRIX.md)；部署约束先读 [AGENTS](AGENTS.md)。
 
 ## 疾病概要
 
-> 与看板顶栏「?」打开的整页是**同一份数据**（`prototypes/v0.1/primer-data.js` 的 `window.DISEASE_PRIMER`）。
+> 与看板顶栏「?」打开的整页是**同一份数据**（`prototypes/v0.1/primer-data.js` 与 `public/primer-data.js` 的 `window.DISEASE_PRIMER`）。
 > 四段固定、顺序不变；整体属**第 ② 层（解释）**，不生成任何针对个人的判断。
 > 调研与核对过程见 [research/PRIMER-DRAFT.md](research/PRIMER-DRAFT.md) 与 [research/SOURCES-LEDGER.md](research/SOURCES-LEDGER.md)。
 
@@ -36,7 +36,7 @@ Endo-ERN / ERN-ITHACA）联合共识写"至少 **26** 个"；基因检测阳性�
 
 ### 目前治疗全景概要
 
-BBS 目前没有针对病因的统一治疗，能被处理的是各个器官各自出现的问题。指南与共识里出现的手段**按受累器官与病情轻重排列**，
+BBS 目前没有针对病因的统一治疗，能被处理的的是各个器官各自出现的问题。指南与共识里出现的手段**按受累器官与病情轻重排列**，
 只写类别、不写具体药名与剂量：眼与视力（眼科功能评估与影像随访、低视力评估与助视辅具、定向行走训练；视网膜基因治疗**属在研类别**）；
 体重、食欲与代谢（饮食行为与生活方式长期项目、针对 MC4R 通路受损的**药物治疗类别**、代谢并发症筛查）；
 肾脏与血压（肾功能与尿检长期随访、血压测量与记录、泌尿系统评估、肾脏替代治疗的评估路径）；
@@ -55,42 +55,34 @@ BBS 目前没有针对病因的统一治疗，能被处理的是各个器官各�
 - **2026 年**：国际多学科组在 *Am J Med Genet Part A* 发表更新版诊断算法（Pomeroy 等，DOI 10.1002/ajmg.a.70199），门槛仍为"4 条主要"或"3 条主要 + 2 条次要"，条目有调整并纳入基因检测结果。
 - **视网膜基因治疗**：据患者组织二次来源汇总，至少三个课题组在做不同 BBS 基因的视网膜病变研究，其中一个 BBS1 项目在 2025 年取得英国监管机构的研究许可（**未取得监管原件**，本台不据此推断适用性）。
 
+## 核心能力与家长代记场景（R3）
+
+- **双患儿家长代记档案切换**：内置两套合成代记画像——**陈小宇**（8 岁男童，母亲代记，`BBS1` 型，视网膜色素变性夜盲 + 早发重度肥胖接受 MC4R 靶向干预随访）与 **周小涵**（11 岁女童，父亲代记，`BBS10` 分子伴侣型，肾脏微囊发育不良伴 CKD G2 期双轨护肾与低视力融合教育随访），切换档案整页无串档重绘。
+- **9 大随访分组 · 25 项定量与离散指标**：涵盖①视网膜色素变性与视功能轨（`BCVA_LOGMAR`、`VISUAL_FIELD_MD`、`OCT_CMT`、`NIGHT_VISION_FIELD_GRADE` 散点）、②早发重度肥胖与食欲过盛轨（`BMI_ZSCORE`、`WEIGHT_KG`、`WAIST_HEIGHT_RATIO`、`HYPERPHAGIA_CAREGIVER_GRADE` 散点）、③MC4R 激动剂依从与饥饿评分、④肾脏纤毛结构与 eGFR/尿蛋白保护（含 `RENAL_CILIUM_RISK_GRADE` 散点）、⑤儿童动态血压、⑥糖脂与胰岛素抵抗、⑦脂肪肝与肝弹性硬度、⑧身高与多指/趾术后抓握步态康复、⑨听力筛查与低视力特教训练。
+- **一图秀纵向趋势与 3D 翻转指标卡**：连续曲线（`curve`）与离散分级散点（`dots`）同屏清晰呈现，换秤/换设备/换公式严守可比组边界；指标卡正面看最新值与可比差值，3D 翻面看近 5 次微折线与采集口径。
+- **10 项共病筛查矩阵与复诊准备单**：以 `未安排 / 已预约 / 已做·结果待核 / 已核对` 四档纯流程状态管理跨十科筛查进度（0 主观判定列），一键生成复诊待问与近期记录摘要。
+- **公开临床试验登记快照与低视力友好设置**：内置 BBS 相关研究登记字段对照（严格排除健康志愿者试验，仅展示登记字段符合度分母明细）；支持暖纸/临床青/夜色畏光三套主题、大字模式与减少动效。
 
 ## 开发顺序
 
-先共创SPEC和候选数据关系，再交付HTML交互工作台；由用户确认对应版本/模块后，复核SCHEMA/API并实现生产功能。确认记录见docs/PROTOTYPE-REVIEW.md；模型不依赖前端Tab/流程。模板骨架不是业务已确认。
-
-## 当前能力
-
-- 一个 DSH 工作台注册、认证的健康接口、版本展示与标准/大字切换。
-- 已明确选择布局：business-first。business-first 使用 customFrame；模板不创建会话或复制聊天。需要 AI 协助时按官方合同接入原生 conversation 和会话管理。
-- 无业务数据库、无演示患者、无真实密钥；所有业务页按确认 spec 逐项实现。
+先共创 [SPEC](docs/SPEC.md) 和候选数据关系，保留交互原型（`prototypes/v0.1/`）核心分轨与边界设计，再落实 25 张 SQLite 表（`schema/`）、DSH 服务端路由（`dsh/`）与前端单页工作台（`public/`）。数据设计严格区分领域事实、流程状态和页面读模型，见 [14-HTML-AND-DATA-CONTRACT](docs/14-HTML-AND-DATA-CONTRACT.md)。
 
 ## 开发与本地验收
 
-需要 Node.js 22+、Git、包管理器和可用 DSH Desktop；采用 SQLite 时另核验 node:sqlite 版本条件。宿主 peers 的范围仅是模板基线，请与目标 Desktop 实际依赖核对。
+需要 Node.js 22+、Git、包管理器和可用 DSH Desktop（内置 `node:sqlite`）。
 
 ```bash
 npm install
+npm test
 npm run check
+npm run audit
 npm run pack:check
-npm pack
 ```
 
-`npm run check` 只保证"能装"（语法 + 装包合同），第一天就该是绿的。`npm run audit` 管"还是不是家族里的一员"：版本三处一致、`lib/layout.js` 面板参数单一来源、检查链完整、文档与密钥卫生，**只看代码与文件，不看文档自述**。新项目刚生成时 audit 必然有 fail，那是待办清单；交付/发布前必须清零，存在 fail 不得发布（`npm run release:check` 一次跑完两者）。
+- `npm run check`：首两项前置执行 `check-frontend-syntax.mjs` 与 `check-css-classes.mjs`，并串联宿主合同、路由前缀、文案红线（`check-wording.mjs`）、数据表禁词（`check-schema-words.mjs`）、来源链接（`check-primer-links.mjs`）、底本残留（`check-derivative-leftovers.mjs`）等 25 道门禁。
+- `npm test`：覆盖 SQLite 25 表 CRUD、API 路由、临床试验粗筛边界（含健康志愿者硬性排除）、UI 契约与打包清单单测。
+- `npm run audit`（`check-conformance.mjs`）：核验版本四处一致、`lib/layout.js`（`customFrame: true, businessWidth: 0.65`）、随包 `public/` 路由与密钥卫生。
 
-跑的时间点：**每次改完**跑 `check`；**G2 原型确认后、写业务代码前**先跑一次 `audit`（这时缺的多是 `lib/layout.js`、`VERSION` 这类结构，越早补越便宜）；**交付/装机前**必须跑 `release:check`；**发布或投稿前**把 `npm run audit --json` 的 `xx/xx 通过 · N 失败 · M 待人工` 抄进 `docs/RELEASE.md` 的「家族一致性」一行。`✗` 是结构缺口（补齐，或在 `docs/DEV-REQUIREMENTS-<日期>.md` 写明偏离理由并由用户确认），`!` 是需人工判断的项（逐条给「已人工确认 / 确实没有」）。
+本地安装入口以当前 DSH Desktop（仅安装至 `~/.dsh-desktop/harness`，详见 [AGENTS.md](AGENTS.md)）为准。安装后按 [docs/06-VALIDATION-AND-RELEASE.md](docs/06-VALIDATION-AND-RELEASE.md) 完成真实 UI 与截图肉眼验收，并记录于 [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md)。
 
-`npm install` 可能按 npm 策略解析 peer；勿为消警告重复打包宿主 runtime。客户端本身是单文件；引入 TS/组件库后需添加构建步骤并保留单文件导出。
-
-本地安装入口以当前 Desktop/CLI 帮助为准。安装后按 [docs/06-VALIDATION-AND-RELEASE.md](docs/06-VALIDATION-AND-RELEASE.md) 与官方自测完成真实 UI 验收，并填写 [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md)。静态检查不代表已加载。
-
-Logo 来源与使用限制见 assets/README.md。许可证、作者、仓库/发布策略由本项目维护者确认后填写；模板默认为 private/UNLICENSED。
-
-感谢小x宝社区、DataElement 社区，以及 sam / hhx / 繁华的 ❤️ 贡献。
-
-初始化来源记录见 `.dsh-wb-starter.json`。更新社区脚手架不会覆盖本项目；需要升级时先用相同确认配置在临时目录生成，再审阅差异。CLI 用法见 [docs/CLI-GIT.md](docs/CLI-GIT.md)。
-
-## HTML先行与数据演进
-
-业务开发前先交付HTML交互工作台原型、实际预览并由用户确认版本/hash和范围。数据设计先区分领域事实、流程状态和页面读模型，走查前端/流程变化、兼容与迁移；原型对象不直接作为表。见[规范](docs/14-HTML-AND-DATA-CONTRACT.md)。
+Logo 来源与使用限制见 `assets/README.md`。感谢小x宝社区、DataElement 社区，以及 sam / hhx / 繁华的 ❤️ 贡献。
